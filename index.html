@@ -111,7 +111,7 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
     </section>
   </main>
 </div>
-<p class="sub" style="text-align:center;padding:0 16px 24px">Card Binder v8</p>
+<p class="sub" style="text-align:center;padding:0 16px 24px">Card Binder v9</p>
 <div id="sheet-host"></div>
 
 <script>
@@ -183,37 +183,6 @@ function cardEl(c){
   return '<button class="lr" data-id="'+esc(c.id)+'"><div class="th" style="background:linear-gradient(160deg,'+tcol(c.type)+',#1b2530)">'+(c.img?'<img src="'+esc(c.img)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</div>'+
    '<div style="min-width:0"><div class="nm">'+esc(c.name)+' <span class="sub" style="font-weight:400">('+esc(c.setCode?c.setCode+' '+String(c.number).split('/')[0]:c.number)+')</span> '+q+chip(c)+'</div><div class="info">'+(c.setSymbol?'<img src="'+esc(c.setSymbol)+'" alt="" onerror="this.remove()">':'')+'<span>'+esc(c.set)+'</span><span>'+esc(c.rarity)+'</span></div></div>'+
    '<div class="pr"><span class="price">'+(p?fmt(p):(c.detail?"–":"…"))+'</span>'+(p&&low?'<small>from '+fmt(low)+'</small>':'')+'</div></button>';
-}
-var all={}; SAMPLE.forEach(function(c){all[c.id]=c});
-
-function mapBrief(b,l){
-  l=l||"en";
-  return{id:l==="en"?b.id:l+":"+b.id,rid:b.id,lang:l,name:b.name,set:"",number:b.localId,rarity:"",type:"",img:b.image?b.image+"/low.webp":null,eur:null,usd:null,detail:false};
-}
-function mapDetail(d,l){
-  l=l||"en";
-  var cm=d.pricing&&d.pricing.cardmarket, tp=d.pricing&&d.pricing.tcgplayer, v=null;
-  if(tp){var k=["normal","holo","reverse","reverse-holo"].filter(function(x){return tp[x]})[0]||Object.keys(tp).filter(function(x){return tp[x]&&typeof tp[x]==="object"})[0];v=k?tp[k]:null}
-  var set=d.set||{}, cc=set.cardCount||{};
-  return{id:l==="en"?d.id:l+":"+d.id,rid:d.id,lang:l,name:d.name,set:set.name||"",setLogo:set.logo?set.logo+".webp":null,setSymbol:set.symbol?set.symbol+".webp":null,
-    number:d.localId+(cc.official?"/"+cc.official:""),rarity:d.rarity||"",type:(d.types&&d.types[0])||d.category||"",
-    hp:d.hp||null,stage:d.stage||"",artist:d.illustrator||"",variants:d.variants||null,
-    img:d.image?d.image+"/low.webp":null,imgHigh:d.image?d.image+"/high.webp":null,
-    eur:cm?{trend:cm.trend,low:cm.low,avg:cm.avg,avg7:cm.avg7,avg30:cm.avg30}:null,
-    usd:v?{market:v.marketPrice,low:v.lowPrice,high:v.highPrice}:null,detail:true};
-}
-function art(c){
-  var q=coll[c.id]?'<span class="qty">×'+coll[c.id].qty+'</span>':'';
-  return '<div class="art" style="background:linear-gradient(160deg,'+tcol(c.type)+',#1b2530)">'+q+
-    '<span class="n">'+esc(c.name)+'</span><span class="s">'+esc(c.set)+' '+esc(c.number)+'</span>'+
-    (c.img?'<img src="'+esc(c.img)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</div>';
-}
-var LN={ja:"JA",de:"DE",fr:"FR",es:"ES",it:"IT",pt:"PT"};
-function chip(c){return (LN[c.lang]?'<span class="chip" style="background:#4b5563;margin-right:4px">'+LN[c.lang]+'</span>':"")+(c.type?'<span class="chip" style="background:'+tcol(c.type)+'">'+esc(c.type)+'</span>':'')}
-function cardEl(c){
-  var p=price(c);
-  return '<button class="card" data-id="'+esc(c.id)+'">'+art(c)+'<div class="meta"><span class="nm">'+esc(c.name)+'</span><span class="price">'+(p?fmt(p):(c.detail?"–":"…"))+'</span></div>'+
-   '<div class="setrow">'+(c.setSymbol?'<img src="'+esc(c.setSymbol)+'" alt="" onerror="this.remove()">':'')+'<span class="sub">'+esc(c.set||"")+'</span></div><div>'+chip(c)+'</div></button>';
 }
 function render(){
   var vw=view();
