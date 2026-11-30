@@ -85,9 +85,9 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
 
   <main>
     <section id="view-search">
-      <form class="search" id="form"><input id="q" type="search" placeholder="Search a card, e.g. Charizard" autocomplete="off" aria-label="Search cards"><button class="btn pri" style="flex:none">Search</button></form>
+      <form class="search" id="form"><input id="q" type="search" placeholder="Search a card, e.g. Charizard" autocomplete="off" aria-label="Search cards"><select id="lang" aria-label="Card language" class="btn" style="flex:none"><option value="en">English</option><option value="ja">日本語</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="es">Español</option><option value="it">Italiano</option><option value="pt">Português</option></select><button class="btn pri" style="flex:none">Search</button></form>
       <div class="bar"><p class="note" id="mode" style="margin:0;flex:1;min-width:200px"></p><div class="cur" role="group" aria-label="Currency"><button id="cur-eur" aria-pressed="true">EUR €</button><button id="cur-usd" aria-pressed="false">USD $</button></div></div>
-      <div class="grid" id="results"></div>
+      <div class="grid" id="results"></div><div style="text-align:center;padding-bottom:40px"><p class="sub" id="shown"></p><button class="btn" id="more" hidden>Load more cards</button></div>
     </section>
     <section id="view-coll" hidden>
       <p class="note" id="collnote"></p>
@@ -120,7 +120,9 @@ var SAMPLE=[
   eur:{trend:+(r[5]*.9).toFixed(2),low:+(r[5]*.7).toFixed(2),avg7:+(r[5]*.92).toFixed(2),avg30:+(r[5]*.95).toFixed(2)},
   usd:{market:r[5],low:+(r[5]*.8).toFixed(2),high:+(r[5]*1.4).toFixed(2)},img:null,sample:true,detail:true}});
 
-var API="https://api.tcgdex.net/v2/en/cards";
+var lang="en", LS=null;
+function base(){return "https://api.tcgdex.net/v2/"+lang+"/cards"}
+var curQ="", page=0, PAGE=30, lastLen=0;
 var live=false, results=SAMPLE.slice(), coll={}, cur="eur", token=0;
 try{coll=JSON.parse(localStorage.getItem("binder")||"{}")}catch(e){coll={}}
 try{cur=localStorage.getItem("binder-cur")||"eur"}catch(e){}
@@ -167,8 +169,21 @@ function render(){
   $("total").textContent=fmt(tot); $("count").textContent=n?"("+n+")":"";
   $("coll").innerHTML=ids.length?ids.map(function(i){return cardEl(coll[i].card)}).join(""):'<p class="empty">Your collection is empty. Search for a card and tap Add.</p>';
   $("collnote").textContent=ids.length?n+" cards · worth "+fmt(tot)+(miss?" · "+miss+" without a price in "+cur.toUpperCase():""):"";
-  $("mode").innerHTML=live?"Live data from TCGdex. EUR is Cardmarket trend, USD is TCGplayer market.":"<b>Sample data.</b> Prices are examples. Live TCGdex search turns on when the app runs on your own website.";
+  $("shown").textContent=live?results.length+" cards shown":"";$("more").hidden=!(live&&lastLen>=PAGE);
+  $("mode").innerHTML=live&&homeMode?"<b style=\"color:var(--fg)\">Popular picks.</b> Latest cards of fan-favourite Pokémon, highest price first. This is not a real trending chart.":live?"Live data from TCGdex ("+lang.toUpperCase()+"). EUR is Cardmarket trend, USD is TCGplayer market.":"<b>Sample data.</b> Prices are examples. Live TCGdex search turns on when the app runs on your own website.";
   $("cur-eur").setAttribute("aria-pressed",cur==="eur");$("cur-usd").setAttribute("aria-pressed",cur==="usd");
+}
+var homeMode=false, FAV=["Charizard","Pikachu","Umbreon","Mew","Rayquaza","Gengar","Eevee","Lugia"];
+function home(){
+  var my=++token; homeMode=true; lastLen=0;
+  Promise.all(FAV.map(function(n){return fetchPage(n,1,true,4).catch(function(){return fetchPage(n,1,false,4)}).catch(function(){return []})}))
+   .then(function(lists){
+     if(my!==token)return;
+     var flat=[].concat.apply([],lists); if(!flat.length)return;
+     live=true; results=flat.map(function(b){return all[b.id]&&all[b.id].detail?all[b.id]:mapBrief(b)}); results.forEach(function(c){all[c.id]=c}); render();
+     var left=results.length;
+     results.forEach(function(c,i){loadDetail(c).then(function(m){if(my!==token)return;results[i]=m}).catch(function(){}).then(function(){left--;if(left===0&&my===token){results.sort(function(a,b){return (price(b)||0)-(price(a)||0)});render()}})});
+   }).catch(function(){});
 }
 function local(q){var l=(q||"").toLowerCase();results=SAMPLE.filter(function(c){return !l||c.name.toLowerCase().indexOf(l)>-1||c.set.toLowerCase().indexOf(l)>-1});live=false;render()}
 function getJSON(url,ms){
@@ -177,20 +192,33 @@ function getJSON(url,ms){
 }
 function loadDetail(c){
   if(c.detail)return Promise.resolve(c);
-  return getJSON(API+"/"+encodeURIComponent(c.id)).then(function(d){var m=mapDetail(d);all[m.id]=m;return m});
+  return getJSON(base()+"/"+encodeURIComponent(c.id)).then(function(d){var m=mapDetail(d);all[m.id]=m;return m});
+}
+function fetchPage(q,p,sorted,n){
+  var u=base()+"?name="+encodeURIComponent(q)+(sorted?"&sort:field=releaseDate&sort:order=DESC":"")+"&pagination:page="+p+"&pagination:itemsPerPage="+(n||PAGE);
+  return getJSON(u,12000);
+}
+function addPage(list,my){
+  lastLen=list.length;
+  var start=results.length;
+  list.forEach(function(b){if(!all[b.id]||!all[b.id].detail)all[b.id]=mapBrief(b);results.push(all[b.id])});
+  render();
+  results.slice(start).forEach(function(c,k){
+    loadDetail(c).then(function(m){if(my!==token)return;results[start+k]=m;render()}).catch(function(){});
+  });
 }
 function search(q){
-  q=q.trim(); if(!q){local("");return}
-  var my=++token;
-  getJSON(API+"?name="+encodeURIComponent(q)+"&pagination:page=1&pagination:itemsPerPage=24")
-   .then(function(list){
-     if(my!==token)return;
-     live=true; results=list.map(mapBrief); results.forEach(function(c){all[c.id]=c}); render();
-     results.forEach(function(c,i){
-       loadDetail(c).then(function(m){if(my!==token)return;results[i]=m;render()}).catch(function(){});
-     });
-   })
+  q=q.trim(); if(!q){home();return}
+  homeMode=false;
+  var my=++token; curQ=q; page=1;
+  fetchPage(q,1,true).catch(function(){return fetchPage(q,1,false)})
+   .then(function(list){if(my!==token)return;live=true;results=[];addPage(list,my)})
    .catch(function(){if(my===token)local(q)});
+}
+function more(){
+  var my=token; page++;
+  fetchPage(curQ,page,true).catch(function(){return fetchPage(curQ,page,false)})
+   .then(function(list){if(my!==token)return;addPage(list,my)}).catch(function(){page--});
 }
 function sheetHtml(c,q){
   var rows="";
@@ -231,11 +259,13 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape")close()});
 document.addEventListener("click",function(e){var b=e.target.closest(".card");if(b)open(b.dataset.id)});
 $("form").addEventListener("submit",function(e){e.preventDefault();search($("q").value)});
 function setCur(c){cur=c;try{localStorage.setItem("binder-cur",c)}catch(e){}render()}
+$("more").onclick=more;
+$("lang").onchange=function(){lang=this.value;search($("q").value)};
 $("cur-eur").onclick=function(){setCur("eur")}; $("cur-usd").onclick=function(){setCur("usd")};
 function show(t){$("view-search").hidden=t!=="search";$("view-coll").hidden=t!=="coll";
   $("tab-search").setAttribute("aria-selected",t==="search");$("tab-coll").setAttribute("aria-selected",t==="coll")}
 $("tab-search").onclick=function(){show("search")}; $("tab-coll").onclick=function(){show("coll")};
-render();
+render();home();
 </script>
 
 </body></html>
