@@ -52,14 +52,17 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
 .search input{flex:1;min-width:0;font:inherit;font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
 .note{font-size:.8rem;color:var(--muted);margin:0 0 12px}
 .note b{color:var(--warn)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;padding-bottom:40px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;text-align:left;font:inherit;color:inherit;cursor:pointer;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;padding-bottom:24px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px;display:flex;flex-direction:column;gap:5px;text-align:left;font:inherit;color:inherit;cursor:pointer;min-width:0}
 .art{aspect-ratio:5/7;border-radius:8px;overflow:hidden;position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:10px;color:#fff}
 .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .art .n{font-family:var(--font-display);font-weight:700;font-size:1rem;line-height:1.15;position:relative}
 .art .s{font-size:.7rem;opacity:.9;position:relative}
 .meta{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
-.meta .nm{font-weight:600;font-size:.85rem;overflow-wrap:anywhere}
+.meta .nm{font-weight:600;font-size:.78rem;overflow-wrap:anywhere}
+.card .price{font-size:.8rem}
+.card .sub{font-size:.68rem}
+.art .n{font-size:.8rem}
 .price{font-variant-numeric:tabular-nums;font-weight:700;color:var(--good)}
 .sub{font-size:.75rem;color:var(--muted)}
 .qty{position:absolute;top:8px;right:8px;background:var(--accent);color:var(--accent-fg);border-radius:999px;font-size:.75rem;font-weight:700;padding:2px 8px;z-index:1}
@@ -102,7 +105,7 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
   <main>
     <section id="view-search">
       <form class="search" id="form"><input id="q" type="search" placeholder="Search a card, e.g. Alolan Exeggutor 30C 129" autocomplete="off" aria-label="Search cards"><button class="btn pri" style="flex:none">Search</button></form>
-      <div class="bar"><p class="note" id="mode" style="margin:0;flex:1;min-width:200px"></p><select id="sort" class="sortsel" aria-label="Sort cards"><option value="rel">Newest first</option><option value="hi">Price: high to low</option><option value="lo">Price: low to high</option><option value="az">Name A to Z</option></select><div class="cur" role="group" aria-label="Currency"><button id="cur-eur" aria-pressed="true">EUR €</button><button id="cur-usd" aria-pressed="false">USD $</button></div></div>
+      <div class="bar"><p class="note" id="mode" style="margin:0;flex:1;min-width:200px"></p><select id="sort" class="sortsel" aria-label="Sort cards"><option value="rel">Newest first</option><option value="hi">Price: high to low</option><option value="lo">Price: low to high</option><option value="az">Name A to Z</option></select><div class="cur" role="group" aria-label="View"><button id="v-grid" aria-pressed="true">Grid</button><button id="v-list" aria-pressed="false">List</button></div><div class="cur" role="group" aria-label="Currency"><button id="cur-eur" aria-pressed="true">EUR €</button><button id="cur-usd" aria-pressed="false">USD $</button></div></div>
       <div class="list" id="results"></div><div style="text-align:center;padding-bottom:40px"><p class="sub" id="shown"></p><button class="btn" id="more" hidden>Load more cards</button></div>
     </section>
     <section id="view-coll" hidden>
@@ -111,7 +114,7 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
     </section>
   </main>
 </div>
-<p class="sub" style="text-align:center;padding:0 16px 24px">Card Binder v9</p>
+<p class="sub" style="text-align:center;padding:0 16px 24px">Card Binder v10</p>
 <div id="sheet-host"></div>
 
 <script>
@@ -177,7 +180,14 @@ function art(c){
 }
 var LN={ja:"JA",de:"DE",fr:"FR",es:"ES",it:"IT",pt:"PT"};
 function chip(c){return (LN[c.lang]?'<span class="chip" style="background:#4b5563;margin-right:4px">'+LN[c.lang]+'</span>':"")+(c.type?'<span class="chip" style="background:'+tcol(c.type)+'">'+esc(c.type)+'</span>':'')}
-function cardEl(c){
+var vmode="grid"; try{vmode=localStorage.getItem("binder-view")||"grid"}catch(e){}
+function cardEl(c){return vmode==="list"?rowEl(c):tileEl(c)}
+function tileEl(c){
+  var p=price(c);
+  return '<button class="card" data-id="'+esc(c.id)+'">'+art(c)+'<div class="meta"><span class="nm">'+esc(c.name)+'</span><span class="price">'+(p?fmt(p):(c.detail?"–":"…"))+'</span></div>'+
+   '<div class="setrow">'+(c.setSymbol?'<img src="'+esc(c.setSymbol)+'" alt="" onerror="this.remove()">':'')+'<span class="sub">'+esc(c.set||"")+(c.setCode?' · '+esc(c.setCode+' '+String(c.number).split('/')[0]):' · '+esc(c.number))+'</span></div><div>'+chip(c)+'</div></button>';
+}
+function rowEl(c){
   var p=price(c), q=coll[c.id]?'<span class="chip" style="background:var(--accent);color:var(--accent-fg)">×'+coll[c.id].qty+'</span>':'';
   var low=cur==="eur"?(c.eur&&c.eur.low):(c.usd&&c.usd.low);
   return '<button class="lr" data-id="'+esc(c.id)+'"><div class="th" style="background:linear-gradient(160deg,'+tcol(c.type)+',#1b2530)">'+(c.img?'<img src="'+esc(c.img)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</div>'+
@@ -194,6 +204,8 @@ function render(){
   $("collnote").textContent=ids.length?n+" cards · worth "+fmt(tot)+(miss?" · "+miss+" without a price in "+cur.toUpperCase():""):"";
   $("shown").textContent=live?vw.length+" cards shown":"";$("more").hidden=!(live&&lastLen>=PAGE);
   $("mode").innerHTML=live&&homeMode?"<b style=\"color:var(--fg)\">Popular picks.</b> Latest cards of fan-favourite Pokémon, highest price first. This is not a real trending chart.":live?"English cards from the Pokémon TCG API and TCGdex. EUR is Cardmarket trend, USD is TCGplayer market.":"<b>Sample data.</b> Prices are examples. Live TCGdex search turns on when the app runs on your own website.";
+  $("results").className=vmode==="list"?"list":"grid";$("coll").className=vmode==="list"?"list":"grid";
+  $("v-grid").setAttribute("aria-pressed",vmode==="grid");$("v-list").setAttribute("aria-pressed",vmode==="list");
   $("cur-eur").setAttribute("aria-pressed",cur==="eur");$("cur-usd").setAttribute("aria-pressed",cur==="usd");
 }
 var homeMode=false, FAV=["Charizard","Pikachu","Umbreon","Mew","Rayquaza","Gengar","Eevee","Lugia"];
@@ -349,6 +361,8 @@ document.addEventListener("click",function(e){var b=e.target.closest(".lr,.card"
 $("form").addEventListener("submit",function(e){e.preventDefault();search($("q").value)});
 function setCur(c){cur=c;try{localStorage.setItem("binder-cur",c)}catch(e){}render()}
 $("more").onclick=more;
+function setView(v){vmode=v;try{localStorage.setItem("binder-view",v)}catch(e){}render()}
+$("v-grid").onclick=function(){setView("grid")};$("v-list").onclick=function(){setView("list")};
 $("sort").onchange=render;
 $("cur-eur").onclick=function(){setCur("eur")}; $("cur-usd").onclick=function(){setCur("usd")};
 function show(t){$("view-search").hidden=t!=="search";$("view-coll").hidden=t!=="coll";
