@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Card Binder">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Card Binder</title>
+<style>
+/* Layout: sticky header with collection value, two tabs (Search / Collection), card grid, bottom-sheet detail */
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --fg:#14202b; --muted:#5c6b78; --line:#d9e0e6;
+  --accent:#0f8b8d; --accent-fg:#ffffff; --good:#1f8a4c; --warn:#b26a00;
+  --font-display:'Space Grotesk',system-ui,sans-serif; --font-body:'Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f161d; --surface:#18222c; --fg:#e8eef3; --muted:#92a1ae; --line:#2a3744;
+  --accent:#3cc4c6; --accent-fg:#06201f; --good:#4cc582; --warn:#e8a33d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f161d; --surface:#18222c; --fg:#e8eef3; --muted:#92a1ae; --line:#2a3744;
+  --accent:#3cc4c6; --accent-fg:#06201f; --good:#4cc582; --warn:#e8a33d; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.45}
+.wrap{max-width:960px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+header{padding-block:20px 12px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01em}
+.total{text-align:right}
+.total small{display:block;color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.08em}
+.total b{font-family:var(--font-display);font-size:1.7rem;font-variant-numeric:tabular-nums}
+.tabs{display:flex;gap:4px;margin-top:14px;border-bottom:1px solid var(--line)}
+.tab{background:none;border:0;color:var(--muted);font:inherit;font-weight:600;padding:10px 14px;border-bottom:3px solid transparent;cursor:pointer;min-height:44px}
+.tab[aria-selected="true"]{color:var(--fg);border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.search{display:flex;gap:8px;margin-block:16px}
+.search input{flex:1;min-width:0;font:inherit;font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.note{font-size:.8rem;color:var(--muted);margin:0 0 12px}
+.note b{color:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;padding-bottom:40px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;text-align:left;font:inherit;color:inherit;cursor:pointer;min-width:0}
+.art{aspect-ratio:5/7;border-radius:8px;overflow:hidden;position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:10px;color:#fff}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.art .n{font-family:var(--font-display);font-weight:700;font-size:1rem;line-height:1.15;position:relative}
+.art .s{font-size:.7rem;opacity:.9;position:relative}
+.meta{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.meta .nm{font-weight:600;font-size:.85rem;overflow-wrap:anywhere}
+.price{font-variant-numeric:tabular-nums;font-weight:700;color:var(--good)}
+.sub{font-size:.75rem;color:var(--muted)}
+.qty{position:absolute;top:8px;right:8px;background:var(--accent);color:var(--accent-fg);border-radius:999px;font-size:.75rem;font-weight:700;padding:2px 8px;z-index:1}
+.empty{padding:40px 0;color:var(--muted);text-align:center}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--surface);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:20px max(16px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:140px 1fr;gap:16px;max-height:90%;overflow:auto}
+.sheet .art{grid-row:span 2}
+.sheet h2{font-family:var(--font-display);margin:0 0 4px;font-size:1.25rem}
+.rows{display:grid;gap:4px;margin-top:10px;font-size:.9rem}
+.rows div{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+.actions{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{font:inherit;font-weight:700;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:11px 16px;min-height:44px;cursor:pointer}
+.btn.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);flex:1}
+.stepper{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+@media (max-width:420px){.sheet{grid-template-columns:100px 1fr}}
+.chip{display:inline-block;font-size:.68rem;font-weight:700;color:#fff;border-radius:999px;padding:2px 8px;letter-spacing:.02em}
+.setrow{display:flex;align-items:center;gap:6px;min-width:0}
+.setrow img{height:14px;width:auto;max-width:18px;object-fit:contain;flex:none}
+.setrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cur{display:flex;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cur button{font:inherit;font-weight:600;background:var(--surface);color:var(--muted);border:0;padding:8px 12px;min-height:40px;cursor:pointer}
+.cur button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.logo{max-height:28px;max-width:100%;object-fit:contain;display:block;margin-bottom:6px}
+.facts{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="top">
+      <h1>Card Binder</h1>
+      <div class="total"><small>Collection value</small><b id="total">$0.00</b></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-search" aria-selected="true">Search</button>
+      <button class="tab" role="tab" id="tab-coll" aria-selected="false">Collection <span id="count" class="sub"></span></button>
+    </div>
+  </header>
+
+  <main>
+    <section id="view-search">
+      <form class="search" id="form"><input id="q" type="search" placeholder="Search a card, e.g. Charizard" autocomplete="off" aria-label="Search cards"><button class="btn pri" style="flex:none">Search</button></form>
+      <div class="bar"><p class="note" id="mode" style="margin:0;flex:1;min-width:200px"></p><div class="cur" role="group" aria-label="Currency"><button id="cur-eur" aria-pressed="true">EUR €</button><button id="cur-usd" aria-pressed="false">USD $</button></div></div>
+      <div class="grid" id="results"></div>
+    </section>
+    <section id="view-coll" hidden>
+      <p class="note" id="collnote"></p>
+      <div class="grid" id="coll"></div>
+    </section>
+  </main>
+</div>
+<div id="sheet-host"></div>
+
+<script>
+var TC={Fire:"#d8572a",Water:"#2f78c4",Grass:"#3f9a52",Lightning:"#c99a10",Psychic:"#8a55b8",Fighting:"#b5652f",Darkness:"#3a4a6b",Metal:"#7d8a96",Dragon:"#b8913a",Fairy:"#d86f9a",Colorless:"#8b929a"};
+function tcol(t){return TC[t]||"#3b4a5a"}
+/* Sample cards so the app works offline. Prices are EXAMPLES, not live. */
+var SAMPLE=[
+["base1-4","Charizard","Base Set","4/102","Rare Holo",320,"Fire",120],
+["base1-2","Blastoise","Base Set","2/102","Rare Holo",95,"Water",100],
+["base1-15","Venusaur","Base Set","15/102","Rare Holo",80,"Grass",100],
+["base1-58","Pikachu","Base Set","58/102","Common",12,"Lightning",40],
+["base1-16","Zapdos","Base Set","16/102","Rare Holo",38,"Lightning",60],
+["base1-10","Mewtwo","Base Set","10/102","Rare Holo",55,"Psychic",60],
+["swsh4-20","Charizard VMAX","Vivid Voltage","20/185","Rare Holo VMAX",42,"Fire",330],
+["sv3pt5-199","Charizard ex","Pokémon 151","199/165","Special Illustration",95,"Fire",330],
+["sv3pt5-205","Mew ex","Pokémon 151","205/165","Special Illustration",48,"Psychic",180],
+["swsh7-215","Umbreon VMAX","Evolving Skies","215/203","Alternate Art Secret",420,"Darkness",310],
+["swsh7-205","Rayquaza VMAX","Evolving Skies","218/203","Alternate Art Secret",260,"Dragon",320],
+["xy12-11","Charizard","Evolutions","11/108","Rare Holo",24,"Fire",180],
+["sv2-185","Iono","Paldea Evolved","185/193","Full Art Supporter",14,"Colorless",0],
+["neo1-9","Lugia","Neo Genesis","9/111","Rare Holo",190,"Colorless",90]
+].map(function(r){return{id:r[0],name:r[1],set:r[2],setLogo:null,setSymbol:null,number:r[3],rarity:r[4],type:r[6],hp:r[7]||null,stage:"",artist:"",
+  eur:{trend:+(r[5]*.9).toFixed(2),low:+(r[5]*.7).toFixed(2),avg7:+(r[5]*.92).toFixed(2),avg30:+(r[5]*.95).toFixed(2)},
+  usd:{market:r[5],low:+(r[5]*.8).toFixed(2),high:+(r[5]*1.4).toFixed(2)},img:null,sample:true,detail:true}});
+
+var API="https://api.tcgdex.net/v2/en/cards";
+var live=false, results=SAMPLE.slice(), coll={}, cur="eur", token=0;
+try{coll=JSON.parse(localStorage.getItem("binder")||"{}")}catch(e){coll={}}
+try{cur=localStorage.getItem("binder-cur")||"eur"}catch(e){}
+var $=function(i){return document.getElementById(i)};
+function save(){try{localStorage.setItem("binder",JSON.stringify(coll))}catch(e){}}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function fmt(n){return (cur==="eur"?"€":"$")+(+n).toFixed(2)}
+function price(c){ /* main price in chosen currency, or null */
+  var v=cur==="eur"?(c.eur&&(c.eur.trend||c.eur.avg)):(c.usd&&c.usd.market);
+  return v||null;
+}
+var all={}; SAMPLE.forEach(function(c){all[c.id]=c});
+
+function mapBrief(b){
+  return{id:b.id,name:b.name,set:"",number:b.localId,rarity:"",type:"",img:b.image?b.image+"/low.webp":null,eur:null,usd:null,detail:false};
+}
+function mapDetail(d){
+  var cm=d.pricing&&d.pricing.cardmarket, tp=d.pricing&&d.pricing.tcgplayer, v=null;
+  if(tp){var k=["normal","holo","reverse","reverse-holo"].filter(function(x){return tp[x]})[0]||Object.keys(tp).filter(function(x){return tp[x]&&typeof tp[x]==="object"})[0];v=k?tp[k]:null}
+  var set=d.set||{}, cc=set.cardCount||{};
+  return{id:d.id,name:d.name,set:set.name||"",setLogo:set.logo?set.logo+".webp":null,setSymbol:set.symbol?set.symbol+".webp":null,
+    number:d.localId+(cc.official?"/"+cc.official:""),rarity:d.rarity||"",type:(d.types&&d.types[0])||d.category||"",
+    hp:d.hp||null,stage:d.stage||"",artist:d.illustrator||"",variants:d.variants||null,
+    img:d.image?d.image+"/low.webp":null,imgHigh:d.image?d.image+"/high.webp":null,
+    eur:cm?{trend:cm.trend,low:cm.low,avg:cm.avg,avg7:cm.avg7,avg30:cm.avg30}:null,
+    usd:v?{market:v.marketPrice,low:v.lowPrice,high:v.highPrice}:null,detail:true};
+}
+function art(c){
+  var q=coll[c.id]?'<span class="qty">×'+coll[c.id].qty+'</span>':'';
+  return '<div class="art" style="background:linear-gradient(160deg,'+tcol(c.type)+',#1b2530)">'+q+
+    '<span class="n">'+esc(c.name)+'</span><span class="s">'+esc(c.set)+' '+esc(c.number)+'</span>'+
+    (c.img?'<img src="'+esc(c.img)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</div>';
+}
+function chip(c){return c.type?'<span class="chip" style="background:'+tcol(c.type)+'">'+esc(c.type)+'</span>':''}
+function cardEl(c){
+  var p=price(c);
+  return '<button class="card" data-id="'+esc(c.id)+'">'+art(c)+'<div class="meta"><span class="nm">'+esc(c.name)+'</span><span class="price">'+(p?fmt(p):(c.detail?"–":"…"))+'</span></div>'+
+   '<div class="setrow">'+(c.setSymbol?'<img src="'+esc(c.setSymbol)+'" alt="" onerror="this.remove()">':'')+'<span class="sub">'+esc(c.set||"")+'</span></div><div>'+chip(c)+'</div></button>';
+}
+function render(){
+  $("results").innerHTML=results.length?results.map(cardEl).join(""):'<p class="empty">No cards found. Try another name.</p>';
+  var ids=Object.keys(coll), tot=0, n=0, miss=0;
+  ids.forEach(function(i){var c=coll[i].card,p=price(c);n+=coll[i].qty;if(p)tot+=p*coll[i].qty;else miss+=coll[i].qty});
+  $("total").textContent=fmt(tot); $("count").textContent=n?"("+n+")":"";
+  $("coll").innerHTML=ids.length?ids.map(function(i){return cardEl(coll[i].card)}).join(""):'<p class="empty">Your collection is empty. Search for a card and tap Add.</p>';
+  $("collnote").textContent=ids.length?n+" cards · worth "+fmt(tot)+(miss?" · "+miss+" without a price in "+cur.toUpperCase():""):"";
+  $("mode").innerHTML=live?"Live data from TCGdex. EUR is Cardmarket trend, USD is TCGplayer market.":"<b>Sample data.</b> Prices are examples. Live TCGdex search turns on when the app runs on your own website.";
+  $("cur-eur").setAttribute("aria-pressed",cur==="eur");$("cur-usd").setAttribute("aria-pressed",cur==="usd");
+}
+function local(q){var l=(q||"").toLowerCase();results=SAMPLE.filter(function(c){return !l||c.name.toLowerCase().indexOf(l)>-1||c.set.toLowerCase().indexOf(l)>-1});live=false;render()}
+function getJSON(url,ms){
+  var ctl=new AbortController(), t=setTimeout(function(){ctl.abort()},ms||8000);
+  return fetch(url,{signal:ctl.signal}).then(function(r){clearTimeout(t);if(!r.ok)throw 0;return r.json()});
+}
+function loadDetail(c){
+  if(c.detail)return Promise.resolve(c);
+  return getJSON(API+"/"+encodeURIComponent(c.id)).then(function(d){var m=mapDetail(d);all[m.id]=m;return m});
+}
+function search(q){
+  q=q.trim(); if(!q){local("");return}
+  var my=++token;
+  getJSON(API+"?name="+encodeURIComponent(q)+"&pagination:page=1&pagination:itemsPerPage=24")
+   .then(function(list){
+     if(my!==token)return;
+     live=true; results=list.map(mapBrief); results.forEach(function(c){all[c.id]=c}); render();
+     results.forEach(function(c,i){
+       loadDetail(c).then(function(m){if(my!==token)return;results[i]=m;render()}).catch(function(){});
+     });
+   })
+   .catch(function(){if(my===token)local(q)});
+}
+function sheetHtml(c,q){
+  var rows="";
+  if(c.eur&&(c.eur.trend||c.eur.avg))rows+='<div class="sub" style="margin-top:8px">Cardmarket (EUR)</div><div class="rows"><div><span>Trend</span><b class="price">€'+(+(c.eur.trend||c.eur.avg)).toFixed(2)+'</b></div>'+
+    (c.eur.low!=null?'<div><span>Lowest</span><span>€'+(+c.eur.low).toFixed(2)+'</span></div>':'')+
+    (c.eur.avg7!=null?'<div><span>7-day average</span><span>€'+(+c.eur.avg7).toFixed(2)+'</span></div>':'')+
+    (c.eur.avg30!=null?'<div><span>30-day average</span><span>€'+(+c.eur.avg30).toFixed(2)+'</span></div>':'')+'</div>';
+  if(c.usd&&c.usd.market)rows+='<div class="sub" style="margin-top:8px">TCGplayer (USD)</div><div class="rows"><div><span>Market</span><b class="price">$'+(+c.usd.market).toFixed(2)+'</b></div>'+
+    (c.usd.low!=null?'<div><span>Low</span><span>$'+(+c.usd.low).toFixed(2)+'</span></div>':'')+
+    (c.usd.high!=null?'<div><span>High</span><span>$'+(+c.usd.high).toFixed(2)+'</span></div>':'')+'</div>';
+  if(!rows)rows=c.detail?'<p class="sub">No price listed for this card.</p>':'<p class="sub">Loading price…</p>';
+  var v=c.variants?Object.keys(c.variants).filter(function(k){return c.variants[k]}).map(function(k){return {normal:"Normal",holo:"Holo",reverse:"Reverse holo",firstEdition:"1st edition",wPromo:"Promo"}[k]||k}).join(", "):"";
+  var facts=chip(c)+(c.hp?' <span class="sub">HP '+esc(c.hp)+'</span>':'')+(c.stage?' <span class="sub">'+esc(c.stage)+'</span>':'');
+  return art(c)+'<div>'+(c.setLogo?'<img class="logo" src="'+esc(c.setLogo)+'" alt="" onerror="this.remove()">':'')+
+   '<h2>'+esc(c.name)+'</h2><span class="sub">'+esc(c.set)+' · '+esc(c.number)+'<br>'+esc(c.rarity)+(v?' · '+esc(v):'')+(c.artist?'<br>Illustrator: '+esc(c.artist):'')+'</span><div class="facts">'+facts+'</div>'+rows+'</div>'+
+   '<div class="actions"><div class="stepper"><button class="btn" id="minus" aria-label="Remove one">−</button><b id="q2">'+q+'</b><button class="btn" id="plus" aria-label="Add one">+</button></div><button class="btn pri" id="done">Done</button></div>';
+}
+function open(id){
+  var c=all[id]||(coll[id]&&coll[id].card); if(!c)return;
+  var q=coll[id]?coll[id].qty:0;
+  $("sheet-host").innerHTML='<div class="sheet-bg" id="bg"><div class="sheet" id="sheet" role="dialog" aria-label="'+esc(c.name)+'">'+sheetHtml(c,q)+'</div></div>';
+  function wire(){
+    $("plus").onclick=function(){set(q+1)}; $("minus").onclick=function(){set(q-1)}; $("done").onclick=close;
+  }
+  function set(n){
+    n=Math.max(0,n); if(n===0)delete coll[id]; else coll[id]={card:c,qty:n};
+    q=n; $("q2").textContent=q; save(); render();
+  }
+  $("bg").onclick=function(e){if(e.target.id==="bg")close()};
+  wire(); $("plus").focus();
+  if(!c.detail&&live){loadDetail(c).then(function(m){
+    c=m; if(coll[id])coll[id].card=m; save();
+    if($("sheet")){$("sheet").innerHTML=sheetHtml(c,q);wire()} render();
+  }).catch(function(){})}
+}
+function close(){$("sheet-host").innerHTML=""}
+document.addEventListener("keydown",function(e){if(e.key==="Escape")close()});
+document.addEventListener("click",function(e){var b=e.target.closest(".card");if(b)open(b.dataset.id)});
+$("form").addEventListener("submit",function(e){e.preventDefault();search($("q").value)});
+function setCur(c){cur=c;try{localStorage.setItem("binder-cur",c)}catch(e){}render()}
+$("cur-eur").onclick=function(){setCur("eur")}; $("cur-usd").onclick=function(){setCur("usd")};
+function show(t){$("view-search").hidden=t!=="search";$("view-coll").hidden=t!=="coll";
+  $("tab-search").setAttribute("aria-selected",t==="search");$("tab-coll").setAttribute("aria-selected",t==="coll")}
+$("tab-search").onclick=function(){show("search")}; $("tab-coll").onclick=function(){show("coll")};
+render();
+</script>
+
+</body></html>
