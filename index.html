@@ -5,7 +5,23 @@
 <meta name="apple-mobile-web-app-title" content="Card Binder">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap">
-<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);margin-bottom:24px}
+.lr{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;padding:6px 10px;font-size:.88rem;border:0;border-bottom:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0;width:100%}
+.lr:last-child{border-bottom:0}
+.lr:hover{background:var(--bg)}
+.th{width:32px;aspect-ratio:5/7;border-radius:4px;overflow:hidden;position:relative}
+.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lr .nm{font-weight:600;display:flex;gap:6px;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere}
+.lr .info{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:.74rem;color:var(--muted);margin-top:2px;min-width:0}
+.lr .info img{height:12px;width:auto;max-width:18px;object-fit:contain}
+.lr .pr{text-align:right;font-variant-numeric:tabular-nums}
+.lr .pr small{display:block;color:var(--muted);font-size:.72rem}
+.sortsel{font:inherit;font-size:.78rem;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);min-height:30px}
+.cur{border-radius:8px}
+#more{font-size:.85rem;padding:7px 14px;min-height:34px}
+.search .btn{padding:8px 14px;min-height:40px}
+.search input{padding:9px 12px}
+</style>
 <title>Card Binder</title>
 <style>
 /* Layout: sticky header with collection value, two tabs (Search / Collection), card grid, bottom-sheet detail */
@@ -49,7 +65,7 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
 .qty{position:absolute;top:8px;right:8px;background:var(--accent);color:var(--accent-fg);border-radius:999px;font-size:.75rem;font-weight:700;padding:2px 8px;z-index:1}
 .empty{padding:40px 0;color:var(--muted);text-align:center}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20}
-.sheet{background:var(--surface);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:20px max(16px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:140px 1fr;gap:16px;max-height:90%;overflow:auto}
+.sheet{background:var(--surface);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(16px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:104px 1fr;gap:14px;max-height:90%;overflow:auto}
 .sheet .art{grid-row:span 2}
 .sheet h2{font-family:var(--font-display);margin:0 0 4px;font-size:1.25rem}
 .rows{display:grid;gap:4px;margin-top:10px;font-size:.9rem}
@@ -58,13 +74,13 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
 .btn{font:inherit;font-weight:700;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:11px 16px;min-height:44px;cursor:pointer}
 .btn.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);flex:1}
 .stepper{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
-@media (max-width:420px){.sheet{grid-template-columns:100px 1fr}}
+@media (max-width:420px){.sheet{grid-template-columns:88px 1fr}}
 .chip{display:inline-block;font-size:.68rem;font-weight:700;color:#fff;border-radius:999px;padding:2px 8px;letter-spacing:.02em}
 .setrow{display:flex;align-items:center;gap:6px;min-width:0}
 .setrow img{height:14px;width:auto;max-width:18px;object-fit:contain;flex:none}
 .setrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cur{display:flex;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.cur button{font:inherit;font-weight:600;background:var(--surface);color:var(--muted);border:0;padding:8px 12px;min-height:40px;cursor:pointer}
+.cur button{font:inherit;font-size:.78rem;font-weight:600;background:var(--surface);color:var(--muted);border:0;padding:4px 10px;min-height:30px;cursor:pointer}
 .cur button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .logo{max-height:28px;max-width:100%;object-fit:contain;display:block;margin-bottom:6px}
@@ -85,17 +101,17 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
 
   <main>
     <section id="view-search">
-      <form class="search" id="form"><input id="q" type="search" placeholder="Search a card, e.g. Charizard" autocomplete="off" aria-label="Search cards"><select id="lang" aria-label="Card language" class="btn" style="flex:none"><option value="en">English</option><option value="ja">日本語</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="es">Español</option><option value="it">Italiano</option><option value="pt">Português</option></select><button class="btn pri" style="flex:none">Search</button></form>
-      <div class="bar"><p class="note" id="mode" style="margin:0;flex:1;min-width:200px"></p><div class="cur" role="group" aria-label="Currency"><button id="cur-eur" aria-pressed="true">EUR €</button><button id="cur-usd" aria-pressed="false">USD $</button></div></div>
-      <div class="grid" id="results"></div><div style="text-align:center;padding-bottom:40px"><p class="sub" id="shown"></p><button class="btn" id="more" hidden>Load more cards</button></div>
+      <form class="search" id="form"><input id="q" type="search" placeholder="Search a card, e.g. Alolan Exeggutor 30C 129" autocomplete="off" aria-label="Search cards"><button class="btn pri" style="flex:none">Search</button></form>
+      <div class="bar"><p class="note" id="mode" style="margin:0;flex:1;min-width:200px"></p><select id="sort" class="sortsel" aria-label="Sort cards"><option value="rel">Newest first</option><option value="hi">Price: high to low</option><option value="lo">Price: low to high</option><option value="az">Name A to Z</option></select><div class="cur" role="group" aria-label="Currency"><button id="cur-eur" aria-pressed="true">EUR €</button><button id="cur-usd" aria-pressed="false">USD $</button></div></div>
+      <div class="list" id="results"></div><div style="text-align:center;padding-bottom:40px"><p class="sub" id="shown"></p><button class="btn" id="more" hidden>Load more cards</button></div>
     </section>
     <section id="view-coll" hidden>
       <p class="note" id="collnote"></p>
-      <div class="grid" id="coll"></div>
+      <div class="list" id="coll"></div>
     </section>
   </main>
 </div>
-<p class="sub" style="text-align:center;padding:0 16px 24px">Card Binder v3</p>
+<p class="sub" style="text-align:center;padding:0 16px 24px">Card Binder v8</p>
 <div id="sheet-host"></div>
 
 <script>
@@ -121,9 +137,9 @@ var SAMPLE=[
   eur:{trend:+(r[5]*.9).toFixed(2),low:+(r[5]*.7).toFixed(2),avg7:+(r[5]*.92).toFixed(2),avg30:+(r[5]*.95).toFixed(2)},
   usd:{market:r[5],low:+(r[5]*.8).toFixed(2),high:+(r[5]*1.4).toFixed(2)},img:null,sample:true,detail:true}});
 
-var lang="en", LS=null;
-function base(){return "https://api.tcgdex.net/v2/"+lang+"/cards"}
-var curQ="", page=0, PAGE=30, lastLen=0;
+var LANGS=["en"];
+function base(l){return "https://api.tcgdex.net/v2/"+(l||"en")+"/cards"}
+var curQ="", page=0, PAGE=50, lastLen=0;
 var live=false, results=SAMPLE.slice(), coll={}, cur="eur", token=0;
 try{coll=JSON.parse(localStorage.getItem("binder")||"{}")}catch(e){coll={}}
 try{cur=localStorage.getItem("binder-cur")||"eur"}catch(e){}
@@ -137,14 +153,16 @@ function price(c){ /* main price in chosen currency, or null */
 }
 var all={}; SAMPLE.forEach(function(c){all[c.id]=c});
 
-function mapBrief(b){
-  return{id:b.id,name:b.name,set:"",number:b.localId,rarity:"",type:"",img:b.image?b.image+"/low.webp":null,eur:null,usd:null,detail:false};
+function mapBrief(b,l){
+  l=l||"en";
+  return{id:l==="en"?b.id:l+":"+b.id,rid:b.id,lang:l,name:b.name,set:"",number:b.localId,rarity:"",type:"",img:b.image?b.image+"/low.webp":null,eur:null,usd:null,detail:false};
 }
-function mapDetail(d){
+function mapDetail(d,l){
+  l=l||"en";
   var cm=d.pricing&&d.pricing.cardmarket, tp=d.pricing&&d.pricing.tcgplayer, v=null;
   if(tp){var k=["normal","holo","reverse","reverse-holo"].filter(function(x){return tp[x]})[0]||Object.keys(tp).filter(function(x){return tp[x]&&typeof tp[x]==="object"})[0];v=k?tp[k]:null}
   var set=d.set||{}, cc=set.cardCount||{};
-  return{id:d.id,name:d.name,set:set.name||"",setLogo:set.logo?set.logo+".webp":null,setSymbol:set.symbol?set.symbol+".webp":null,
+  return{id:l==="en"?d.id:l+":"+d.id,rid:d.id,lang:l,setCode:(set.abbreviation&&(set.abbreviation.official||set.abbreviation.normal))||"",name:d.name,set:set.name||"",setLogo:set.logo?set.logo+".webp":null,setSymbol:set.symbol?set.symbol+".webp":null,
     number:d.localId+(cc.official?"/"+cc.official:""),rarity:d.rarity||"",type:(d.types&&d.types[0])||d.category||"",
     hp:d.hp||null,stage:d.stage||"",artist:d.illustrator||"",variants:d.variants||null,
     img:d.image?d.image+"/low.webp":null,imgHigh:d.image?d.image+"/high.webp":null,
@@ -157,7 +175,41 @@ function art(c){
     '<span class="n">'+esc(c.name)+'</span><span class="s">'+esc(c.set)+' '+esc(c.number)+'</span>'+
     (c.img?'<img src="'+esc(c.img)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</div>';
 }
-function chip(c){return c.type?'<span class="chip" style="background:'+tcol(c.type)+'">'+esc(c.type)+'</span>':''}
+var LN={ja:"JA",de:"DE",fr:"FR",es:"ES",it:"IT",pt:"PT"};
+function chip(c){return (LN[c.lang]?'<span class="chip" style="background:#4b5563;margin-right:4px">'+LN[c.lang]+'</span>':"")+(c.type?'<span class="chip" style="background:'+tcol(c.type)+'">'+esc(c.type)+'</span>':'')}
+function cardEl(c){
+  var p=price(c), q=coll[c.id]?'<span class="chip" style="background:var(--accent);color:var(--accent-fg)">×'+coll[c.id].qty+'</span>':'';
+  var low=cur==="eur"?(c.eur&&c.eur.low):(c.usd&&c.usd.low);
+  return '<button class="lr" data-id="'+esc(c.id)+'"><div class="th" style="background:linear-gradient(160deg,'+tcol(c.type)+',#1b2530)">'+(c.img?'<img src="'+esc(c.img)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</div>'+
+   '<div style="min-width:0"><div class="nm">'+esc(c.name)+' <span class="sub" style="font-weight:400">('+esc(c.setCode?c.setCode+' '+String(c.number).split('/')[0]:c.number)+')</span> '+q+chip(c)+'</div><div class="info">'+(c.setSymbol?'<img src="'+esc(c.setSymbol)+'" alt="" onerror="this.remove()">':'')+'<span>'+esc(c.set)+'</span><span>'+esc(c.rarity)+'</span></div></div>'+
+   '<div class="pr"><span class="price">'+(p?fmt(p):(c.detail?"–":"…"))+'</span>'+(p&&low?'<small>from '+fmt(low)+'</small>':'')+'</div></button>';
+}
+var all={}; SAMPLE.forEach(function(c){all[c.id]=c});
+
+function mapBrief(b,l){
+  l=l||"en";
+  return{id:l==="en"?b.id:l+":"+b.id,rid:b.id,lang:l,name:b.name,set:"",number:b.localId,rarity:"",type:"",img:b.image?b.image+"/low.webp":null,eur:null,usd:null,detail:false};
+}
+function mapDetail(d,l){
+  l=l||"en";
+  var cm=d.pricing&&d.pricing.cardmarket, tp=d.pricing&&d.pricing.tcgplayer, v=null;
+  if(tp){var k=["normal","holo","reverse","reverse-holo"].filter(function(x){return tp[x]})[0]||Object.keys(tp).filter(function(x){return tp[x]&&typeof tp[x]==="object"})[0];v=k?tp[k]:null}
+  var set=d.set||{}, cc=set.cardCount||{};
+  return{id:l==="en"?d.id:l+":"+d.id,rid:d.id,lang:l,name:d.name,set:set.name||"",setLogo:set.logo?set.logo+".webp":null,setSymbol:set.symbol?set.symbol+".webp":null,
+    number:d.localId+(cc.official?"/"+cc.official:""),rarity:d.rarity||"",type:(d.types&&d.types[0])||d.category||"",
+    hp:d.hp||null,stage:d.stage||"",artist:d.illustrator||"",variants:d.variants||null,
+    img:d.image?d.image+"/low.webp":null,imgHigh:d.image?d.image+"/high.webp":null,
+    eur:cm?{trend:cm.trend,low:cm.low,avg:cm.avg,avg7:cm.avg7,avg30:cm.avg30}:null,
+    usd:v?{market:v.marketPrice,low:v.lowPrice,high:v.highPrice}:null,detail:true};
+}
+function art(c){
+  var q=coll[c.id]?'<span class="qty">×'+coll[c.id].qty+'</span>':'';
+  return '<div class="art" style="background:linear-gradient(160deg,'+tcol(c.type)+',#1b2530)">'+q+
+    '<span class="n">'+esc(c.name)+'</span><span class="s">'+esc(c.set)+' '+esc(c.number)+'</span>'+
+    (c.img?'<img src="'+esc(c.img)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</div>';
+}
+var LN={ja:"JA",de:"DE",fr:"FR",es:"ES",it:"IT",pt:"PT"};
+function chip(c){return (LN[c.lang]?'<span class="chip" style="background:#4b5563;margin-right:4px">'+LN[c.lang]+'</span>':"")+(c.type?'<span class="chip" style="background:'+tcol(c.type)+'">'+esc(c.type)+'</span>':'')}
 function cardEl(c){
   var p=price(c);
   return '<button class="card" data-id="'+esc(c.id)+'">'+art(c)+'<div class="meta"><span class="nm">'+esc(c.name)+'</span><span class="price">'+(p?fmt(p):(c.detail?"–":"…"))+'</span></div>'+
@@ -172,7 +224,7 @@ function render(){
   $("coll").innerHTML=ids.length?ids.map(function(i){return cardEl(coll[i].card)}).join(""):'<p class="empty">Your collection is empty. Search for a card and tap Add.</p>';
   $("collnote").textContent=ids.length?n+" cards · worth "+fmt(tot)+(miss?" · "+miss+" without a price in "+cur.toUpperCase():""):"";
   $("shown").textContent=live?vw.length+" cards shown":"";$("more").hidden=!(live&&lastLen>=PAGE);
-  $("mode").innerHTML=live&&homeMode?"<b style=\"color:var(--fg)\">Popular picks.</b> Latest cards of fan-favourite Pokémon, highest price first. This is not a real trending chart.":live?"Live data from TCGdex and the Pokémon TCG API ("+lang.toUpperCase()+"). EUR is Cardmarket trend, USD is TCGplayer market.":"<b>Sample data.</b> Prices are examples. Live TCGdex search turns on when the app runs on your own website.";
+  $("mode").innerHTML=live&&homeMode?"<b style=\"color:var(--fg)\">Popular picks.</b> Latest cards of fan-favourite Pokémon, highest price first. This is not a real trending chart.":live?"English cards from the Pokémon TCG API and TCGdex. EUR is Cardmarket trend, USD is TCGplayer market.":"<b>Sample data.</b> Prices are examples. Live TCGdex search turns on when the app runs on your own website.";
   $("cur-eur").setAttribute("aria-pressed",cur==="eur");$("cur-usd").setAttribute("aria-pressed",cur==="usd");
 }
 var homeMode=false, FAV=["Charizard","Pikachu","Umbreon","Mew","Rayquaza","Gengar","Eevee","Lugia"];
@@ -181,27 +233,41 @@ function mapPtcg(c){
   var cm=c.cardmarket&&c.cardmarket.prices, tp=c.tcgplayer&&c.tcgplayer.prices, v=null;
   if(tp){var k=["normal","holofoil","reverseHolofoil","1stEditionHolofoil","unlimitedHolofoil"].filter(function(x){return tp[x]})[0]||Object.keys(tp)[0];v=k?tp[k]:null}
   var st=c.set||{}, im=st.images||{};
-  return{id:"p:"+c.id,name:c.name,set:st.name||"",setLogo:im.logo||null,setSymbol:im.symbol||null,
+  return{id:"p:"+c.id,setCode:st.ptcgoCode||"",name:c.name,set:st.name||"",setLogo:im.logo||null,setSymbol:im.symbol||null,
     number:c.number+(st.printedTotal?"/"+st.printedTotal:""),rarity:c.rarity||"",type:(c.types&&c.types[0])||c.supertype||"",
     hp:c.hp||null,stage:(c.subtypes||[]).join(" "),artist:c.artist||"",img:c.images&&c.images.small,imgHigh:c.images&&c.images.large,
     eur:cm?{trend:cm.trendPrice,low:cm.lowPrice,avg:cm.averageSellPrice,avg7:cm.avg7,avg30:cm.avg30}:null,
     usd:v?{market:v.market,low:v.low,high:v.high}:null,detail:true,src:"ptcg"};
 }
-function srcTc(q,p,n){
-  var u=base()+"?name="+encodeURIComponent(q)+"&pagination:page="+p+"&pagination:itemsPerPage="+n;
+function srcTc(q,p,n,l){
+  var u=base(l)+"?name="+encodeURIComponent(q)+"&pagination:page="+p+"&pagination:itemsPerPage="+n;
   return getJSON(u+"&sort:field=releaseDate&sort:order=DESC",12000).catch(function(){return getJSON(u,12000)})
-   .then(function(l){return{items:l.map(function(b){return all[b.id]&&all[b.id].detail?all[b.id]:mapBrief(b)}),full:l.length>=n}});
+   .then(function(list){return{items:list.map(function(b){var id=l==="en"?b.id:l+":"+b.id;return all[id]&&all[id].detail?all[id]:mapBrief(b,l)}),full:list.length>=n}});
 }
 function srcPt(q,p,n){
-  if(lang!=="en")return Promise.resolve({items:[],full:false});
-  var u=PTCG+"?q="+encodeURIComponent('name:"'+q+'*"')+"&orderBy=-set.releaseDate&page="+p+"&pageSize="+n;
+  var qs=q.split(/\s+/).filter(Boolean).map(function(w){return 'name:"'+w.replace(/["\\]/g,"")+'*"'}).join(" ");
+  var u=PTCG+"?q="+encodeURIComponent(qs)+"&orderBy=-set.releaseDate&page="+p+"&pageSize="+n;
   return getJSON(u,15000,PTCG_KEY?{"X-Api-Key":PTCG_KEY}:{}).then(function(j){return{items:j.data.map(mapPtcg),full:j.data.length>=n}});
 }
-function gather(q,p,n){
+var NAMES={};
+function speciesNames(q){
+  var slug=q.trim().toLowerCase().replace(/[.'’]/g,"").replace(/\s+/g,"-");
+  if(!slug||NAMES[slug]!==undefined)return Promise.resolve(NAMES[slug]||{});
+  return getJSON("https://pokeapi.co/api/v2/pokemon-species/"+encodeURIComponent(slug),5000).then(function(j){
+    var by={}; (j.names||[]).forEach(function(n){by[n.language.name]=n.name});
+    var m={en:by.en,ja:by["ja-Hrkt"]||by.ja,de:by.de,fr:by.fr,es:by.es,it:by.it,pt:by["pt-BR"]||by.pt};
+    NAMES[slug]=m; return m;
+  }).catch(function(){NAMES[slug]=null;return {}});
+}
+function gather(q,p,n,langs){
+  langs=langs||LANGS;
   var ok=0, f=function(pr){return pr.then(function(r){ok++;return r}).catch(function(){return{items:[],full:false}})};
-  return Promise.all([f(srcTc(q,p,n)),f(srcPt(q,p,n))]).then(function(r){
+  return (langs.length>1?speciesNames(q):Promise.resolve({})).then(function(nm){
+    var jobs=[f(srcPt(nm.en||q,p,n))].concat(langs.map(function(l){return f(srcTc(nm[l]||q,p,l==="en"?n:(n>=PAGE?8:2),l))}));
+    return Promise.all(jobs);
+  }).then(function(r){
     if(!ok)throw 0;
-    return{items:r[0].items.concat(r[1].items),full:r[0].full||r[1].full};
+    return{items:[].concat.apply([],r.map(function(x){return x.items})),full:r.some(function(x){return x.full})};
   });
 }
 function nm(x){return String(x||"").toLowerCase().replace(/[^a-z0-9]/g,"")}
@@ -209,11 +275,17 @@ function nu(x){return String(x||"").split("/")[0].replace(/^0+/,"").toLowerCase(
 function view(){
   var seen={}, out=[];
   results.forEach(function(c){
-    if(!c.set){out.push(c);return}
-    var k=nm(c.name)+"|"+nm(c.set)+"|"+nu(c.number);
+    if(!c.set){if(!live)out.push(c);return}
+    var k=(c.lang||"en")+"|"+nm(c.name)+"|"+nm(c.set)+"|"+nu(c.number);
     if(seen[k]!=null){var o=out[seen[k]];if(!o.eur&&!o.usd&&(c.eur||c.usd))out[seen[k]]=Object.assign({},o,{eur:c.eur,usd:c.usd});return}
     seen[k]=out.length;out.push(c);
   });
+  if(numF)out=out.filter(function(c){var p=String(c.number).split("/");return nu(c.number)===numF.num&&(!numF.total||!p[1]||String(+p[1])===numF.total)});
+  var so=$("sort")?$("sort").value:"rel";
+  if(numF&&numF.code&&so==="rel")out=out.filter(function(c){return codeHit(c,numF.code)}).concat(out.filter(function(c){return !codeHit(c,numF.code)}));
+  if(so==="hi")out.sort(function(a,b){return (price(b)||0)-(price(a)||0)});
+  else if(so==="lo")out.sort(function(a,b){return (price(a)||1e12)-(price(b)||1e12)});
+  else if(so==="az")out.sort(function(a,b){return a.name.localeCompare(b.name)});
   return out;
 }
 function addItems(res,my,reset){
@@ -226,8 +298,9 @@ function addItems(res,my,reset){
   });
 }
 function home(){
+  numF=null;
   var my=++token; homeMode=true; lastLen=0;
-  Promise.all(FAV.map(function(n){return gather(n,1,4).catch(function(){return{items:[]}})}))
+  Promise.all(FAV.map(function(n){return gather(n,1,4,["en"]).catch(function(){return{items:[]}})}))
    .then(function(lists){
      if(my!==token)return;
      var flat=[].concat.apply([],lists.map(function(l){return l.items})); if(!flat.length)return;
@@ -243,11 +316,22 @@ function getJSON(url,ms,headers){
 }
 function loadDetail(c){
   if(c.detail)return Promise.resolve(c);
-  return getJSON(base()+"/"+encodeURIComponent(c.id)).then(function(d){var m=mapDetail(d);all[m.id]=m;return m});
+  return getJSON(base(c.lang)+"/"+encodeURIComponent(c.rid||c.id)).then(function(d){var m=mapDetail(d,c.lang);all[m.id]=m;return m});
 }
+var numF=null;
+function parseQ(q){
+  var t=q.replace(/[()]/g," ").replace(/\s+/g," ").trim(), m;
+  if((m=t.match(/(?:^|\s)(\d{1,4})\s*\/\s*(\d{1,4})$/))&&m.index>0)return{name:t.slice(0,m.index).trim(),f:{num:String(+m[1]),total:String(+m[2]),code:null}};
+  if((m=t.match(/(?:^|\s)([A-Za-z0-9]{1,6})\s+(\d{1,4})$/))&&/\d/.test(m[1])&&m.index>0)return{name:t.slice(0,m.index).trim(),f:{num:String(+m[2]),total:null,code:m[1].toLowerCase()}};
+  if((m=t.match(/\s(\d{1,4})$/)))return{name:t.slice(0,m.index).trim(),f:{num:String(+m[1]),total:null,code:null}};
+  return{name:t||q.trim(),f:null};
+}
+function acr(n){return String(n||"").split(/\s+/).map(function(w){var d=w.match(/^\d+/);return d?d[0]:w.charAt(0)}).join("").toLowerCase()}
+function codeHit(c,code){return [c.setCode,c.setId].concat([acr(c.set)]).some(function(x){return x&&String(x).toLowerCase()===code})}
 function search(q){
-  q=q.trim(); if(!q){home();return}
+  q=q.trim(); if(!q){numF=null;home();return}
   homeMode=false;
+  var pq=parseQ(q); q=pq.name; numF=pq.f;
   var my=++token; curQ=q; page=1;
   gather(q,1,PAGE).then(function(res){if(my!==token)return;live=true;addItems(res,my,true)})
    .catch(function(){if(my===token)local(q)});
@@ -292,11 +376,11 @@ function open(id){
 }
 function close(){$("sheet-host").innerHTML=""}
 document.addEventListener("keydown",function(e){if(e.key==="Escape")close()});
-document.addEventListener("click",function(e){var b=e.target.closest(".card");if(b)open(b.dataset.id)});
+document.addEventListener("click",function(e){var b=e.target.closest(".lr,.card");if(b)open(b.dataset.id)});
 $("form").addEventListener("submit",function(e){e.preventDefault();search($("q").value)});
 function setCur(c){cur=c;try{localStorage.setItem("binder-cur",c)}catch(e){}render()}
 $("more").onclick=more;
-$("lang").onchange=function(){lang=this.value;search($("q").value)};
+$("sort").onchange=render;
 $("cur-eur").onclick=function(){setCur("eur")}; $("cur-usd").onclick=function(){setCur("usd")};
 function show(t){$("view-search").hidden=t!=="search";$("view-coll").hidden=t!=="coll";
   $("tab-search").setAttribute("aria-selected",t==="search");$("tab-coll").setAttribute("aria-selected",t==="coll")}
