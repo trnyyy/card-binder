@@ -30,9 +30,6 @@
 .sethead img{max-height:34px;max-width:140px;object-fit:contain}
 .sethead h2{font-family:var(--font-display);font-size:1.1rem;margin:0}
 .gbar{display:flex;gap:8px;justify-content:flex-end;margin:12px 0 0}
-.chart{margin-top:10px}
-.chart text{fill:var(--muted);font-size:9px;font-family:var(--font-body)}
-.chart .v{fill:var(--fg);font-weight:700}
 .foot{text-align:center;padding:0 16px 28px;font-size:.72rem;color:var(--muted);max-width:640px;margin:0 auto}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;z-index:20}
 .sheet{position:relative;background:var(--surface);color:var(--fg);width:min(980px,100%);height:min(720px,100%);border-radius:18px;border:1px solid var(--line);display:grid;grid-template-columns:minmax(200px,340px) 1fr;overflow:hidden}
@@ -46,7 +43,6 @@
 .addbar{display:flex;gap:10px;align-items:center;padding:12px 24px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 .addbar .btn.pri{flex:1}
 .x{position:absolute;top:10px;right:12px;z-index:2;width:36px;height:36px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:1.3rem;line-height:1;cursor:pointer}
-.chart svg{max-width:480px;display:block}
 @media (max-width:720px){
   .sheet-bg{padding:0}
   .sheet{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:100%;border-radius:0;border:0}
@@ -57,6 +53,18 @@
   .scroll{padding:14px 16px 8px}.addbar{padding-inline:16px}
   .pcols{grid-template-columns:1fr}
 }
+.chart{margin-top:14px}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.ctl .sp{flex:1}
+.cwrap{touch-action:pan-y;cursor:grab;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:4px;user-select:none;-webkit-user-select:none}
+.cwrap svg{display:block;width:100%;height:auto}
+.cwrap text{font-size:12px;fill:var(--muted);font-family:var(--font-body)}
+.cwrap text.v{fill:var(--fg);font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.stats div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.stats small{color:var(--muted);font-size:.7rem}
+.stats b{font-variant-numeric:tabular-nums;font-size:.9rem}
+@media (max-width:480px){.stats{grid-template-columns:1fr 1fr}}
 </style>
 <title>Card Binder</title>
 <style>
@@ -154,7 +162,7 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
     </section>
   </main>
 </div>
-<p class="foot">Card Binder v14 · Unofficial fan project, not affiliated with or endorsed by The Pokémon Company, TCGplayer or Cardmarket. Card data from TCGdex and the Pokémon TCG API. Prices: Cardmarket (EUR) and TCGplayer (USD).</p>
+<p class="foot">Card Binder v15 · Unofficial fan project, not affiliated with or endorsed by The Pokémon Company, TCGplayer or Cardmarket. Card data from TCGdex and the Pokémon TCG API. Prices: Cardmarket (EUR) and TCGplayer (USD).</p>
 <div id="sheet-host"></div>
 
 <script>
@@ -373,17 +381,105 @@ function more(){
   var my=token; page++;
   gather(curQ,page,PAGE,selLang==="all"?LANGS:[selLang]).then(function(res){if(my!==token)return;addItems(res,my,false)}).catch(function(){page--});
 }
-function priceChart(c){
-  var e=c.eur||{}, pts=[["30 days",e.avg30],["7 days",e.avg7],["1 day",e.avg1]].filter(function(p){return p[1]!=null&&+p[1]>=0});
-  if(pts.length<2)return "";
-  var W=360,H=130,L=52,R=28,T=22,B=28, mx=Math.max.apply(null,pts.map(function(p){return +p[1]}))*1.2||1;
-  var X=function(i){return L+i*(W-L-R)/(pts.length-1)}, Y=function(v){return T+(H-T-B)*(1-v/mx)};
-  var line=pts.map(function(p,i){return X(i)+","+Y(+p[1])}).join(" ");
-  var g="";
-  [0,.5,1].forEach(function(f){var v=mx*f,y=Y(v);g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)" stroke-width="1"/><text x="'+(L-4)+'" y="'+(y+3)+'" text-anchor="end">€'+v.toFixed(2)+'</text>'});
-  var d=pts.map(function(p,i){return '<circle cx="'+X(i)+'" cy="'+Y(+p[1])+'" r="3.5" fill="var(--accent)"/><text class="v" x="'+X(i)+'" y="'+(Y(+p[1])-7)+'" text-anchor="middle">€'+(+p[1]).toFixed(2)+'</text><text x="'+X(i)+'" y="'+(H-8)+'" text-anchor="middle">'+p[0]+'</text>'}).join("");
-  return '<div class="chart"><svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Average sell price over the last 30 days, 7 days and 1 day">'+g+'<polyline points="'+line+'" fill="none" stroke="var(--accent)" stroke-width="2"/>'+d+'</svg><div class="sub">Average sell price (Cardmarket, EUR). Only these three averages are available, not a full history.</div></div>';
+/* ---------- price history (recorded on this device) + interactive chart ---------- */
+function dayNow(){return Math.floor(Date.now()/864e5)}
+function loadHist(){try{return JSON.parse(localStorage.getItem("binder-hist")||"{}")}catch(e){return{}}}
+function recordPrice(c){
+  if(!c||c.sample||!c.detail)return;
+  var eur=(c.eur&&(c.eur.trend||c.eur.avg))||null, usd=(c.usd&&c.usd.market)||null;
+  if(eur==null&&usd==null)return;
+  var h=loadHist(), arr=h[c.id]||(h[c.id]=[]), d=dayNow();
+  if(arr.length&&arr[arr.length-1][0]===d)arr[arr.length-1]=[d,eur,usd];else arr.push([d,eur,usd]);
+  if(arr.length>900)arr.splice(0,arr.length-900);
+  var ks=Object.keys(h); if(ks.length>400){ks.sort(function(a,b){return h[a][h[a].length-1][0]-h[b][h[b].length-1][0]});ks.slice(0,ks.length-400).forEach(function(k){delete h[k]})}
+  try{localStorage.setItem("binder-hist",JSON.stringify(h))}catch(e){}
 }
+function dFmt(d,long){return new Date(d*864e5).toLocaleDateString("en-GB",long?{day:"numeric",month:"short",year:"numeric"}:{day:"numeric",month:"short"})}
+function niceTicks(a,b,n){
+  var raw=(b-a)/n||1, p=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/p, st=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p, out=[];
+  for(var v=Math.ceil(a/st)*st;v<=b+1e-9;v+=st)out.push(+v.toFixed(6));
+  return {ticks:out,step:st};
+}
+function xTicks(v0,v1){
+  var span=v1-v0, out=[], cands=[1,2,5,7,14,30,61,91,182,365], st=cands[cands.length-1];
+  for(var i=0;i<cands.length;i++){if(span/cands[i]<=5){st=cands[i];break}}
+  if(st>=30){
+    var dt=new Date(v0*864e5), m=new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth(),1)), k=Math.round(st/30);
+    for(;;m=new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+k,1))){var d=m.getTime()/864e5;if(d>v1)break;if(d>=v0)out.push(d)}
+    return {ticks:out,mon:true};
+  }
+  for(var d2=Math.ceil(v0/st)*st;d2<=v1;d2+=st)out.push(d2);
+  return {ticks:out,mon:false};
+}
+function mountChart(box,c){
+  var cu=cur, sym=cu==="eur"?"€":"$", T=dayNow(), uid="g"+Math.floor(Math.random()*1e6);
+  var rec=(loadHist()[c.id]||[]).map(function(h){return{d:h[0],v:cu==="eur"?h[1]:h[2]}}).filter(function(p){return p.v!=null&&+p.v>0});
+  var e=c.eur||{}, avg=[];
+  if(cu==="eur")[[T-15,e.avg30],[T-3.5,e.avg7],[T-0.5,e.avg1]].forEach(function(a){if(a[1]!=null&&+a[1]>=0)avg.push({d:a[0],v:+a[1]})});
+  if(!rec.length&&!avg.length){box.innerHTML='<p class="sub">No price history for this card yet.</p>';return}
+  var RANGES=[["1M",30],["3M",90],["6M",180],["1Y",365],["All",0]], key="1M", v0=0, v1=0, sel=null;
+  var W=600,H=270,L=58,R=18,TP=16,BT=36,pw=W-L-R,ph=H-TP-BT;
+  var first=Math.min.apply(null,rec.map(function(p){return p.d}).concat(avg.map(function(p){return p.d}),[T-30]));
+  function setRange(k){key=k;var n=RANGES.filter(function(r){return r[0]===k})[0][1],s=n?T-n:first,w=(T+0.8)-s;v0=s-w*0.02;v1=T+0.8;sel=null}
+  function clamp(){var sp=Math.max(3,Math.min(1100,v1-v0)),c0=(v0+v1)/2;v0=c0-sp/2;v1=c0+sp/2;var lo=T-1100,hi=T+10;if(v0<lo){v1+=lo-v0;v0=lo}if(v1>hi){v0-=v1-hi;v1=hi}}
+  function zoom(f,cd){var c0=cd==null?(v0+v1)/2:cd,r=(c0-v0)/(v1-v0);var sp=(v1-v0)*f;v0=c0-sp*r;v1=v0+sp;clamp();key="";sel=null;draw()}
+  var X=function(d){return L+(d-v0)/(v1-v0)*pw};
+  function vis(a){return a.filter(function(p){return p.d>=v0&&p.d<=v1})}
+  var Y; 
+  function draw(){
+    var vr=vis(rec), va=vis(avg), all=vr.concat(va); if(!all.length)all=rec.concat(avg);
+    var lo=Math.min.apply(null,all.map(function(p){return p.v})), hi=Math.max.apply(null,all.map(function(p){return p.v}));
+    if(hi-lo<1e-9){lo=lo*0.9;hi=hi*1.1||1}
+    var pad=(hi-lo)*0.18, ymin=Math.max(0,lo-pad), ymax=hi+pad, nt=niceTicks(ymin,ymax,4);
+    Y=function(v){return TP+ph*(1-(v-ymin)/(ymax-ymin))};
+    var dec=nt.step>=1?0:2, g="", i;
+    nt.ticks.forEach(function(t){var y=Y(t);g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)" stroke-width="1"/><text x="'+(L-10)+'" y="'+(y+4)+'" text-anchor="end">'+sym+t.toFixed(dec)+'</text>'});
+    var xt=xTicks(v0,v1), long=(v1-v0)>75;
+    xt.ticks.forEach(function(d){var x=X(d),dt=new Date(d*864e5);var lab=long?dt.toLocaleDateString("en-GB",{month:"short",timeZone:"UTC"})+" \u2019"+String(dt.getUTCFullYear()).slice(2):dFmt(d);g+='<line x1="'+x+'" x2="'+x+'" y1="'+TP+'" y2="'+(TP+ph)+'" stroke="var(--line)" stroke-width="1" stroke-dasharray="2 4"/><text x="'+x+'" y="'+(H-12)+'" text-anchor="middle">'+lab+'</text>'});
+    var cl='<clipPath id="cp'+uid+'"><rect x="'+L+'" y="'+(TP-4)+'" width="'+pw+'" height="'+(ph+8)+'"/></clipPath>';
+    var data="";
+    if(avg.length>1){data+='<polyline points="'+avg.map(function(p){return X(p.d)+","+Y(p.v)}).join(" ")+'" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5"/>'+avg.map(function(p){return '<circle cx="'+X(p.d)+'" cy="'+Y(p.v)+'" r="4.5" fill="var(--surface)" stroke="var(--muted)" stroke-width="2"/>'}).join("")}
+    else if(avg.length===1){data+='<circle cx="'+X(avg[0].d)+'" cy="'+Y(avg[0].v)+'" r="4.5" fill="var(--surface)" stroke="var(--muted)" stroke-width="2"/>'}
+    if(rec.length>1){
+      var pts=rec.map(function(p){return X(p.d)+","+Y(p.v)}).join(" ");
+      data+='<polygon points="'+X(rec[0].d)+","+(TP+ph)+" "+pts+" "+X(rec[rec.length-1].d)+","+(TP+ph)+'" fill="url(#ar'+uid+')"/><polyline points="'+pts+'" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>';
+    }
+    if(rec.length<=80)data+=rec.map(function(p){return '<circle cx="'+X(p.d)+'" cy="'+Y(p.v)+'" r="3.5" fill="var(--accent)"/>'}).join("");
+    else{var lp=rec[rec.length-1];data+='<circle cx="'+X(lp.d)+'" cy="'+Y(lp.v)+'" r="4" fill="var(--accent)"/>'}
+    var tip="";
+    if(sel){var sx=X(sel.p.d),sy=Y(sel.p.v),lines=[dFmt(sel.p.d,true),sym+(+sel.p.v).toFixed(2)+(sel.k==="avg"?" · average":" · recorded")],bw=132,bh=40,bx=sx>W/2?sx-bw-10:sx+10,by=Math.max(TP,Math.min(sy-bh/2,TP+ph-bh));
+      tip='<line x1="'+sx+'" x2="'+sx+'" y1="'+TP+'" y2="'+(TP+ph)+'" stroke="var(--fg)" stroke-width="1" opacity=".5"/><circle cx="'+sx+'" cy="'+sy+'" r="5.5" fill="var(--accent)" stroke="var(--fg)" stroke-width="2"/><g><rect x="'+bx+'" y="'+by+'" width="'+bw+'" height="'+bh+'" rx="6" fill="var(--surface)" stroke="var(--line)"/><text x="'+(bx+8)+'" y="'+(by+16)+'">'+lines[0]+'</text><text class="v" x="'+(bx+8)+'" y="'+(by+32)+'">'+lines[1]+'</text></g>'}
+    var svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Price chart"><defs><linearGradient id="ar'+uid+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style="stop-color:var(--accent);stop-opacity:.35"/><stop offset="100%" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient>'+cl+'</defs>'+g+'<g clip-path="url(#cp'+uid+')">'+data+'</g>'+tip+'</svg>';
+    box.querySelector(".cwrap").innerHTML=svg;
+    // stats on visible primary series
+    var pr=vr.length>1?vr:(va.length>1?va:[]), st="";
+    if(pr.length>1){var f0=pr[0].v,l0=pr[pr.length-1].v,ch=l0-f0,pc=f0?ch/f0*100:0,mx=Math.max.apply(null,pr.map(function(p){return p.v})),mn=Math.min.apply(null,pr.map(function(p){return p.v}));
+      st='<div><small>Latest</small><b>'+sym+l0.toFixed(2)+'</b></div><div><small>Change</small><b style="color:'+(ch>=0?"var(--good)":"var(--warn)")+'">'+(ch>=0?"+":"−")+sym+Math.abs(ch).toFixed(2)+' ('+(ch>=0?"+":"−")+Math.abs(pc).toFixed(1)+'%)</b></div><div><small>High</small><b>'+sym+mx.toFixed(2)+'</b></div><div><small>Low</small><b>'+sym+mn.toFixed(2)+'</b></div>';
+    }else st='<div style="grid-column:1/-1"><small>Not enough points in this view. Zoom out or pick a longer range.</small></div>';
+    box.querySelector(".stats").innerHTML=st;
+    box.querySelectorAll("[data-r]").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.r===key)});
+  }
+  box.innerHTML='<div class="ctl">'+RANGES.map(function(r){return '<button class="cb" data-r="'+r[0]+'">'+r[0]+'</button>'}).join("")+'<span class="sp"></span><button class="cb" data-z="out" aria-label="Zoom out">−</button><button class="cb" data-z="in" aria-label="Zoom in">+</button><button class="cb" data-z="reset">Reset</button></div><div class="cwrap"></div><div class="stats"></div><p class="sub" style="margin:8px 0 0">'+
+    (rec.length?'Solid line: price trend recorded on this device since '+dFmt(rec[0].d,true)+' ('+rec.length+' day'+(rec.length>1?'s':'')+'). ':'No history recorded on this device yet; it grows each day you open the app. ')+(avg.length?'Dashed: Cardmarket 30, 7 and 1-day averages, drawn at the middle of each period. ':'')+'Drag to move, pinch or use + and − to zoom, tap for a value.</p>';
+  setRange("1M"); draw();
+  var wrap=box.querySelector(".cwrap"), ptrs={}, moved=false, pinch=null, svgX=function(ev){var r=wrap.querySelector("svg").getBoundingClientRect();return (ev.clientX-r.left)/r.width*W};
+  function nearest(sx){var best=null,bd=1e9;rec.forEach(function(p){if(p.d<v0||p.d>v1)return;var dd=Math.abs(X(p.d)-sx);if(dd<bd){bd=dd;best={p:p,k:"rec"}}});avg.forEach(function(p){if(p.d<v0||p.d>v1)return;var dd=Math.abs(X(p.d)-sx);if(dd<bd){bd=dd;best={p:p,k:"avg"}}});return bd<40?best:null}
+  box.onclick=function(ev){var b=ev.target.closest("button");if(!b)return;if(b.dataset.r){setRange(b.dataset.r);draw()}else if(b.dataset.z==="in")zoom(0.6);else if(b.dataset.z==="out")zoom(1/0.6);else if(b.dataset.z==="reset"){setRange("1M");draw()}};
+  wrap.addEventListener("pointerdown",function(ev){wrap.setPointerCapture(ev.pointerId);ptrs[ev.pointerId]={x:ev.clientX,y:ev.clientY,sx:ev.clientX};moved=false;var ids=Object.keys(ptrs);if(ids.length===2){var a=ptrs[ids[0]],b=ptrs[ids[1]];pinch={dist:Math.hypot(a.x-b.x,a.y-b.y),span:v1-v0,mid:((a.x+b.x)/2)}}});
+  wrap.addEventListener("pointermove",function(ev){
+    var ids=Object.keys(ptrs);
+    if(!ptrs[ev.pointerId]){if(ev.pointerType==="mouse"){sel=nearest(svgX(ev));draw()}return}
+    var prev=ptrs[ev.pointerId]; ptrs[ev.pointerId]={x:ev.clientX,y:ev.clientY,sx:prev.sx};
+    var r=wrap.querySelector("svg").getBoundingClientRect(), perPx=(v1-v0)/(pw*r.width/W);
+    if(ids.length>=2&&pinch){var a=ptrs[ids[0]],b=ptrs[ids[1]],dist=Math.hypot(a.x-b.x,a.y-b.y);if(dist>5){var cx=(((a.x+b.x)/2)-r.left)/r.width*W,cd=v0+(cx-L)/pw*(v1-v0),sp=pinch.span*(pinch.dist/dist),rr=(cd-v0)/(v1-v0);v0=cd-sp*rr;v1=v0+sp;clamp();key="";sel=null;moved=true;draw()}return}
+    var dx=ev.clientX-prev.x; if(Math.abs(ev.clientX-prev.sx)>4)moved=true; if(moved&&dx!==0){v0-=dx*perPx;v1-=dx*perPx;clamp();key="";sel=null;draw()}
+  });
+  function up(ev){var was=ptrs[ev.pointerId];delete ptrs[ev.pointerId];pinch=null;if(was&&!moved&&ev.type==="pointerup"){sel=nearest(svgX(ev));draw()}}
+  wrap.addEventListener("pointerup",up);wrap.addEventListener("pointercancel",up);
+  wrap.addEventListener("pointerleave",function(ev){if(ev.pointerType==="mouse"&&sel){sel=null;draw()}});
+  wrap.addEventListener("wheel",function(ev){if(!(ev.ctrlKey||ev.metaKey))return;ev.preventDefault();var r=wrap.querySelector("svg").getBoundingClientRect(),cx=(ev.clientX-r.left)/r.width*W;zoom(ev.deltaY>0?1.2:1/1.2,v0+(cx-L)/pw*(v1-v0))},{passive:false});
+}
+
 function sheetHtml(c,q){
   var e=c.eur||{}, u=c.usd||{};
   var code=c.setCode?c.setCode+" "+String(c.number).split("/")[0]:c.number;
@@ -394,7 +490,7 @@ function sheetHtml(c,q){
   var cm="", tp="";
   if(e.trend||e.avg)cm='<div><div class="sub" style="margin-top:6px">Cardmarket (EUR)</div><div class="rows">'+R("From",E(e.low))+R("Price trend","<b class=\"price\">"+E(e.trend||e.avg)+"</b>")+R("30-days average",E(e.avg30))+R("7-days average",E(e.avg7))+R("1-day average",E(e.avg1))+'</div></div>';
   if(u.market)tp='<div><div class="sub" style="margin-top:6px">TCGplayer (USD)</div><div class="rows">'+R("Market","<b class=\"price\">$"+(+u.market).toFixed(2)+"</b>")+R("Low",u.low!=null?"$"+(+u.low).toFixed(2):null)+R("High",u.high!=null?"$"+(+u.high).toFixed(2):null)+'</div></div>';
-  var prices=(cm||tp)?priceChart(c)+'<div class="pcols">'+cm+tp+'</div>':(c.detail?'<p class="sub">No price listed for this card.</p>':'<p class="sub">Loading price…</p>');
+  var prices=(cm||tp)?'<div class="chart" id="pchart"></div><div class="pcols">'+cm+tp+'</div>':(c.detail?'<p class="sub">No price listed for this card.</p>':'<p class="sub">Loading price…</p>');
   return '<button class="x" id="done" aria-label="Close">×</button>'+
    '<div class="sl">'+art(c,true)+'<div class="sltext"><b>'+esc(setLabel(c))+'</b><span class="sub">'+esc(c.number)+(c.rarity?' · '+esc(c.rarity):'')+'</span></div></div>'+
    '<div class="sr2"><div class="scroll">'+(c.setLogo?'<img class="logo" src="'+esc(c.setLogo)+'" alt="" onerror="this.remove()">':'')+
@@ -405,6 +501,7 @@ function open(id){
   var c=all[id]||(coll[id]&&coll[id].card); if(!c)return;
   var q=coll[id]?coll[id].qty:0;
   $("sheet-host").innerHTML='<div class="sheet-bg" id="bg"><div class="sheet" id="sheet" role="dialog" aria-label="'+esc(c.name)+'">'+sheetHtml(c,q)+'</div></div>';
+  function mountChart2(){var el=$("pchart");if(el)mountChart(el,c)}
   function wire(){
     $("plus").onclick=function(){set(q+1)}; $("minus").onclick=function(){set(q-1)}; $("done").onclick=close; $("add").onclick=function(){set(q+1)};
   }
@@ -414,10 +511,10 @@ function open(id){
   }
   $("bg").onclick=function(e){if(e.target.id==="bg")close()};
   try{document.body.style.overflow="hidden"}catch(e){}
-  wire(); $("add").focus();
+  wire(); $("add").focus(); if(c.detail){recordPrice(c);mountChart2()}
   if(!c.detail&&live){loadDetail(c).then(function(m){
     c=m; if(coll[id])coll[id].card=m; save();
-    if($("sheet")){$("sheet").innerHTML=sheetHtml(c,q);wire()} render();
+    if($("sheet")){$("sheet").innerHTML=sheetHtml(c,q);wire();recordPrice(c);mountChart2()} render();
   }).catch(function(){})}
 }
 function close(){$("sheet-host").innerHTML="";try{document.body.style.overflow=""}catch(e){}}
@@ -493,7 +590,21 @@ function show(t){$("view-search").hidden=t!=="search";$("view-sets").hidden=t!==
   ["search","sets","coll"].forEach(function(k){$("tab-"+k).setAttribute("aria-selected",t===k)});
   if(t==="sets"&&setsLoaded!==setLang&&!curSet)loadSets()}
 $("tab-search").onclick=function(){show("search")}; $("tab-sets").onclick=function(){show("sets")}; $("tab-coll").onclick=function(){show("coll")};
-render();home();
+function refetch(c){
+  if(String(c.id).indexOf("p:")===0)return getJSON(PTCG+"/"+encodeURIComponent(String(c.id).slice(2)),15000,PTCG_KEY?{"X-Api-Key":PTCG_KEY}:{}).then(function(j){return mapPtcg(j.data)});
+  return getJSON(base(c.lang)+"/"+encodeURIComponent(c.rid||c.id),15000).then(function(d){var m=mapDetail(d,c.lang);if(!m.imgBase&&c.imgBase){m.imgBase=c.imgBase;m.img=c.img}return m});
+}
+function refreshCollection(){
+  var last={};try{last=JSON.parse(localStorage.getItem("binder-refresh")||"{}")}catch(e){}
+  var d=dayNow(), ids=Object.keys(coll).filter(function(i){return !coll[i].card.sample&&last[i]!==d}).slice(0,40), k=0;
+  function next(){
+    if(k>=ids.length)return; var id=ids[k++];
+    if(!coll[id]){next();return}
+    refetch(coll[id].card).then(function(m){if(coll[id]){coll[id].card=m;all[m.id]=m;recordPrice(m);last[id]=d;save();try{localStorage.setItem("binder-refresh",JSON.stringify(last))}catch(e){}render()}}).catch(function(){}).then(next);
+  }
+  next();next();next();
+}
+render();home();setTimeout(refreshCollection,2500);
 </script>
 
 </body></html>
