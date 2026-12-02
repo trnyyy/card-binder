@@ -65,6 +65,23 @@
 .stats small{color:var(--muted);font-size:.7rem}
 .stats b{font-variant-numeric:tabular-nums;font-size:.9rem}
 @media (max-width:480px){.stats{grid-template-columns:1fr 1fr}}
+.topr{display:flex;align-items:flex-end;gap:14px}
+.iconbtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);display:grid;place-items:center;cursor:pointer;flex:none}
+.sheet.st{width:min(560px,100%);height:auto;max-height:100%;display:flex;flex-direction:column}
+.st .scroll{padding:22px 24px 26px}
+.st h2{margin-bottom:4px}
+.st h3{font-family:var(--font-display);font-size:1rem;margin:22px 0 8px}
+.st .cur{display:inline-flex}.st .cur button{min-height:36px;padding:6px 14px;font-size:.85rem}
+.chk{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:.92rem}
+.chk input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+.cust{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;font-size:.88rem;min-width:0}
+.cust span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.addc{display:grid;grid-template-columns:1fr 2fr auto;gap:8px;margin-top:8px}
+.addc input{font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+@media (max-width:560px){.addc{grid-template-columns:1fr}}
+.links{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:16px}
+.links a.cb{text-decoration:none;display:inline-flex;align-items:center;color:var(--fg)}
+.err{color:var(--warn);font-size:.8rem;margin:6px 0 0}
 </style>
 <title>Card Binder</title>
 <style>
@@ -132,7 +149,7 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
   <header>
     <div class="top">
       <h1>Card Binder</h1>
-      <div class="total"><small>Collection value</small><b id="total">$0.00</b></div>
+      <div class="topr"><div class="total"><small>Collection value</small><b id="total">$0.00</b></div><button class="iconbtn" id="gear" aria-label="Settings" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button></div>
     </div>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" id="tab-search" aria-selected="true">Search</button>
@@ -141,7 +158,6 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
     </div>
   </header>
 
-  <div class="gbar"><div class="cur" role="group" aria-label="View"><button id="v-grid" aria-pressed="true">Grid</button><button id="v-list" aria-pressed="false">List</button></div><div class="cur" role="group" aria-label="Currency"><button id="cur-eur" aria-pressed="true">EUR €</button><button id="cur-usd" aria-pressed="false">USD $</button></div></div>
   <main>
     <section id="view-search">
       <form class="search" id="form"><input id="q" type="search" placeholder="Search a card, e.g. Alolan Exeggutor 30C 129" autocomplete="off" aria-label="Search cards"><button class="btn pri" style="flex:none">Search</button></form>
@@ -162,7 +178,7 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
     </section>
   </main>
 </div>
-<p class="foot">Card Binder v15 · Unofficial fan project, not affiliated with or endorsed by The Pokémon Company, TCGplayer or Cardmarket. Card data from TCGdex and the Pokémon TCG API. Prices: Cardmarket (EUR) and TCGplayer (USD).</p>
+<p class="foot">Card Binder v16 · Unofficial fan project, not affiliated with or endorsed by The Pokémon Company, TCGplayer or Cardmarket. Card data from TCGdex and the Pokémon TCG API. Prices: Cardmarket (EUR) and TCGplayer (USD).</p>
 <div id="sheet-host"></div>
 
 <script>
@@ -264,8 +280,7 @@ function render(){
   if(curSet)renderSetCards();
   drawChips();
   $("results").className=vmode==="list"?"list":"grid";$("coll").className=vmode==="list"?"list":"grid";
-  $("v-grid").setAttribute("aria-pressed",vmode==="grid");$("v-list").setAttribute("aria-pressed",vmode==="list");
-  $("cur-eur").setAttribute("aria-pressed",cur==="eur");$("cur-usd").setAttribute("aria-pressed",cur==="usd");
+  if($("sheet")&&$("sheet").classList.contains("st"))syncSettings();
 }
 var homeMode=false, FAV=["Charizard","Pikachu","Umbreon","Mew","Rayquaza","Gengar","Eevee","Lugia"];
 var PTCG="https://api.pokemontcg.io/v2/cards", PTCG_KEY="";
@@ -494,7 +509,7 @@ function sheetHtml(c,q){
   return '<button class="x" id="done" aria-label="Close">×</button>'+
    '<div class="sl">'+art(c,true)+'<div class="sltext"><b>'+esc(setLabel(c))+'</b><span class="sub">'+esc(c.number)+(c.rarity?' · '+esc(c.rarity):'')+'</span></div></div>'+
    '<div class="sr2"><div class="scroll">'+(c.setLogo?'<img class="logo" src="'+esc(c.setLogo)+'" alt="" onerror="this.remove()">':'')+
-   '<h2>'+esc(c.name)+' <span class="sub" style="font-weight:400">('+esc(code)+')</span></h2><span class="sub">'+esc(setLabel(c))+' – Singles</span>'+info+prices+'</div>'+
+   '<h2>'+esc(c.name)+' <span class="sub" style="font-weight:400">('+esc(code)+')</span></h2><span class="sub">'+esc(setLabel(c))+' – Singles</span>'+info+prices+linksHtml(c)+'</div>'+
    '<div class="addbar"><div class="stepper"><button class="btn" id="minus" aria-label="Remove one">−</button><b id="q2">'+q+'</b><button class="btn" id="plus" aria-label="Add one">+</button></div><button class="btn pri" id="add">'+(q?'Add another':'Add to collection')+'</button></div></div>';
 }
 function open(id){
@@ -518,6 +533,55 @@ function open(id){
   }).catch(function(){})}
 }
 function close(){$("sheet-host").innerHTML="";try{document.body.style.overflow=""}catch(e){}}
+var SET={links:{cardmarket:true,tcgplayer:true,cardtrader:false,ebay:true},custom:[]};
+try{var _s=JSON.parse(localStorage.getItem("binder-settings")||"null");if(_s){SET.links=Object.assign(SET.links,_s.links||{});SET.custom=(_s.custom||[]).filter(function(x){return x&&x.name&&/^https:\/\//.test(x.url||"")})}}catch(e){}
+function saveSet(){try{localStorage.setItem("binder-settings",JSON.stringify(SET))}catch(e){}}
+var LINK_DEFS=[["cardmarket","Cardmarket"],["tcgplayer","TCGplayer"],["cardtrader","CardTrader"],["ebay","eBay sold listings"]];
+function linkQ(c){var num=String(c.number||"").split("/")[0].replace(/^0+(?=\d)/,"");return{name:c.name||"",set:c.set||"",num:num,code:c.setCode||""}}
+function linkUrl(k,c){
+  var q=linkQ(c), e=encodeURIComponent;
+  if(k==="cardmarket")return "https://www.cardmarket.com/en/Pokemon/Products/Search?searchString="+e(q.name+(q.code?" "+q.code+" "+q.num:""));
+  if(k==="tcgplayer")return "https://www.tcgplayer.com/search/pokemon/product?q="+e(q.name+" "+q.num);
+  if(k==="cardtrader")return "https://www.google.com/search?q="+e("site:cardtrader.com "+q.name+" "+q.set+" "+q.num);
+  if(k==="ebay")return "https://www.ebay.com/sch/i.html?_nkw="+e(q.name+" "+q.set+" "+q.num)+"&LH_Sold=1&LH_Complete=1";
+  return "";
+}
+function linksHtml(c){
+  var a=[];
+  LINK_DEFS.forEach(function(d){if(SET.links[d[0]])a.push([d[1],linkUrl(d[0],c)])});
+  SET.custom.forEach(function(x){var q=linkQ(c),e=encodeURIComponent;a.push([x.name,x.url.replace(/\{q\}/g,e(q.name+" "+q.set+" "+q.num)).replace(/\{name\}/g,e(q.name)).replace(/\{number\}/g,e(q.num)).replace(/\{set\}/g,e(q.set))])});
+  if(!a.length)return "";
+  return '<div class="links"><span class="sub">Compare prices on</span>'+a.map(function(x){return '<a class="cb" href="'+esc(x[1])+'" target="_blank" rel="noopener noreferrer">'+esc(x[0])+' ↗</a>'}).join("")+'</div>';
+}
+function settingsHtml(){
+  var cust=SET.custom.map(function(x,i){return '<div class="cust"><span><b>'+esc(x.name)+'</b> · '+esc(x.url)+'</span><button class="cb" data-act="cdel:'+i+'">Remove</button></div>'}).join("");
+  return '<button class="x" id="done" aria-label="Close">×</button><div class="scroll"><h2>Settings</h2>'+
+   '<h3>Price source</h3><div class="cur" role="group" aria-label="Price source"><button data-act="src:eur" aria-pressed="false">Cardmarket (EUR)</button><button data-act="src:usd" aria-pressed="false">TCGplayer (USD)</button></div>'+
+   '<p class="sub" style="margin:8px 0 0">Used for prices on cards and rows, your collection value and the chart. A card page always shows both.</p>'+
+   '<p class="sub" style="margin:6px 0 0">CardTrader, eBay and most other marketplaces do not offer a free price feed that a website can use. You can still open them from every card page with the links below.</p>'+
+   '<h3>Display</h3><div class="cur" role="group" aria-label="Display"><button data-act="view:grid" aria-pressed="false">Grid</button><button data-act="view:list" aria-pressed="false">List</button></div>'+
+   '<h3>Compare prices on (links on the card page)</h3>'+LINK_DEFS.map(function(d){return '<label class="chk"><input type="checkbox" data-link="'+d[0]+'"'+(SET.links[d[0]]?' checked':'')+'> '+d[1]+'</label>'}).join("")+
+   (cust?'<div style="margin-top:6px">'+cust+'</div>':'')+
+   '<p class="sub" style="margin:10px 0 4px">Add another site. In the address use {q} for the search words, or {name}, {number}, {set}. It must start with https://</p>'+
+   '<div class="addc"><input id="cn" placeholder="Name, e.g. Cardbit" aria-label="Site name"><input id="cu" placeholder="https://example.com/search?q={q}" aria-label="Search address"><button class="btn" data-act="cadd" style="min-height:40px">Add</button></div><p class="err" id="cerr" hidden></p>'+
+   '<h3>About</h3><p class="sub" style="margin:0">Unofficial fan project, not affiliated with or endorsed by The Pokémon Company, TCGplayer or Cardmarket. Card data from TCGdex and the Pokémon TCG API.</p></div>';
+}
+function syncSettings(){
+  document.querySelectorAll("#sheet [data-act]").forEach(function(b){var a=b.dataset.act;
+    if(a.indexOf("src:")===0)b.setAttribute("aria-pressed",cur===a.slice(4));
+    else if(a.indexOf("view:")===0)b.setAttribute("aria-pressed",vmode===a.slice(5))});
+}
+function renderSettings(){
+  var sc=document.querySelector("#sheet .scroll"), top=sc?sc.scrollTop:0;
+  $("sheet").innerHTML=settingsHtml(); syncSettings(); $("done").onclick=close;
+  var n=document.querySelector("#sheet .scroll"); if(n)n.scrollTop=top;
+}
+function openSettings(){
+  $("sheet-host").innerHTML='<div class="sheet-bg" id="bg"><div class="sheet st" id="sheet" role="dialog" aria-label="Settings"></div></div>';
+  try{document.body.style.overflow="hidden"}catch(e){}
+  $("bg").onclick=function(e){if(e.target.id==="bg")close()};
+  renderSettings();
+}
 function chipsHtml(list,sel,withAll,kind){
   return (withAll?'<button class="cb" data-kind="'+kind+'" data-lang="all" aria-pressed="'+(sel==="all")+'">All languages</button>':"")+
    list.map(function(l){return '<button class="cb" data-kind="'+kind+'" data-lang="'+l+'" aria-pressed="'+(sel===l)+'">'+LNAME[l]+'</button>'}).join("");
@@ -573,19 +637,30 @@ function observeSet(){
 }
 document.addEventListener("keydown",function(e){if(e.key==="Escape")close()});
 document.addEventListener("click",function(e){
+  var gr=e.target.closest("#gear"); if(gr){openSettings();return}
+  var ac=e.target.closest("[data-act]");
+  if(ac){var a=ac.dataset.act;
+    if(a.indexOf("src:")===0)setCur(a.slice(4));
+    else if(a.indexOf("view:")===0)setView(a.slice(5));
+    else if(a.indexOf("cdel:")===0){SET.custom.splice(+a.slice(5),1);saveSet();renderSettings()}
+    else if(a==="cadd"){var nm=$("cn").value.trim(),u=$("cu").value.trim(),er=$("cerr");
+      if(!nm||!/^https:\/\/[^\s]+$/.test(u)||u.indexOf("{")<0){er.textContent="Enter a name and an address that starts with https:// and contains {q}.";er.hidden=false}
+      else{SET.custom.push({name:nm.slice(0,30),url:u.slice(0,300)});saveSet();renderSettings()}}
+    return}
   var cb=e.target.closest("[data-lang]");
   if(cb){if(cb.dataset.kind==="search"){selLang=cb.dataset.lang;render();search($("q").value)}else{setLang=cb.dataset.lang;drawChips();loadSets()}return}
   var sr=e.target.closest("[data-set]"); if(sr){openSet(sr.dataset.set);return}
   if(e.target.closest("#setback")){curSet=null;setCards=[];$("sethead").innerHTML="";$("setcards").innerHTML="";$("setfilter").hidden=false;renderSets();return}
   var b=e.target.closest(".lr,.card");if(b)open(b.dataset.id)});
 $("setq").addEventListener("input",renderSets);
+document.addEventListener("change",function(e){var k=e.target.dataset&&e.target.dataset.link;if(k){SET.links[k]=e.target.checked;saveSet()}});
 $("form").addEventListener("submit",function(e){e.preventDefault();search($("q").value)});
 function setCur(c){cur=c;try{localStorage.setItem("binder-cur",c)}catch(e){}render()}
 $("more").onclick=more;
 function setView(v){vmode=v;try{localStorage.setItem("binder-view",v)}catch(e){}render()}
-$("v-grid").onclick=function(){setView("grid")};$("v-list").onclick=function(){setView("list")};
+
 $("sort").onchange=render;
-$("cur-eur").onclick=function(){setCur("eur")}; $("cur-usd").onclick=function(){setCur("usd")};
+
 function show(t){$("view-search").hidden=t!=="search";$("view-sets").hidden=t!=="sets";$("view-coll").hidden=t!=="coll";
   ["search","sets","coll"].forEach(function(k){$("tab-"+k).setAttribute("aria-selected",t===k)});
   if(t==="sets"&&setsLoaded!==setLang&&!curSet)loadSets()}
