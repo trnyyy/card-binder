@@ -82,6 +82,14 @@
 .links{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:16px}
 .links a.cb{text-decoration:none;display:inline-flex;align-items:center;color:var(--fg)}
 .err{color:var(--warn);font-size:.8rem;margin:6px 0 0}
+#splash{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;transition:opacity .35s}
+#splash.done{opacity:0;pointer-events:none}
+.sp-in{text-align:center;padding:0 24px}
+.sp-logo{font-family:var(--font-display);font-size:1.8rem;font-weight:700;letter-spacing:-.01em}
+.sp-bar{width:220px;max-width:70vw;height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:18px auto 12px}
+.sp-bar i{display:block;height:100%;width:8%;background:var(--accent);border-radius:99px;transition:width .35s}
+#sptxt{margin:0;color:var(--muted);font-size:.85rem}
+@media (prefers-reduced-motion:reduce){#splash,.sp-bar i{transition:none}}
 </style>
 <title>Card Binder</title>
 <style>
@@ -145,6 +153,7 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
 .facts{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 </style>
 
+<div id="splash" role="status" aria-live="polite"><div class="sp-in"><div class="sp-logo">Card Binder</div><div class="sp-bar"><i id="spbar"></i></div><p id="sptxt">Loading…</p></div></div>
 <div class="wrap">
   <header>
     <div class="top">
@@ -178,7 +187,7 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
     </section>
   </main>
 </div>
-<p class="foot">Card Binder v16 · Unofficial fan project, not affiliated with or endorsed by The Pokémon Company, TCGplayer or Cardmarket. Card data from TCGdex and the Pokémon TCG API. Prices: Cardmarket (EUR) and TCGplayer (USD).</p>
+<p class="foot">Card Binder v17 · Unofficial fan project, not affiliated with or endorsed by The Pokémon Company, TCGplayer or Cardmarket. Card data from TCGdex and the Pokémon TCG API. Prices: Cardmarket (EUR) and TCGplayer (USD).</p>
 <div id="sheet-host"></div>
 
 <script>
@@ -228,14 +237,16 @@ function mapBrief(b,l){
 function mapDetail(d,l){
   l=l||"en";
   var cm=d.pricing&&d.pricing.cardmarket, tp=d.pricing&&d.pricing.tcgplayer, v=null;
-  if(tp){var k=["normal","holo","reverse","reverse-holo"].filter(function(x){return tp[x]})[0]||Object.keys(tp).filter(function(x){return tp[x]&&typeof tp[x]==="object"})[0];v=k?tp[k]:null}
+  var vr0=d.variants||{}, holoOnly=!!(vr0.holo&&!vr0.normal);
+  if(tp){var k=(holoOnly?["holo","normal","reverse","reverse-holo"]:["normal","holo","reverse","reverse-holo"]).filter(function(x){return tp[x]})[0]||Object.keys(tp).filter(function(x){return tp[x]&&typeof tp[x]==="object"})[0];v=k?tp[k]:null}
   var set=d.set||{}, cc=set.cardCount||{};
+  var sf=(cm&&((holoOnly&&cm["trend-holo"]!=null)||(cm.trend==null&&cm["trend-holo"]!=null)))?"-holo":"";
   return{id:l==="en"?d.id:l+":"+d.id,rid:d.id,lang:l,setCode:(set.abbreviation&&(set.abbreviation.official||set.abbreviation.normal))||"",name:d.name,set:set.name||"",setLogo:set.logo?set.logo+".webp":null,setSymbol:set.symbol?set.symbol+".webp":null,
     number:d.localId+(cc.official?"/"+cc.official:""),rarity:d.rarity||"",type:(d.types&&d.types[0])||d.category||"",
     hp:d.hp||null,stage:d.stage||"",artist:d.illustrator||"",variants:d.variants||null,
     img:d.image?d.image+"/low.webp":null,imgHigh:d.image?d.image+"/high.webp":null,imgBase:d.image||null,
-    eur:cm?{trend:cm.trend,low:cm.low,avg:cm.avg,avg1:cm.avg1,avg7:cm.avg7,avg30:cm.avg30}:null,
-    usd:v?{market:v.marketPrice,low:v.lowPrice,high:v.highPrice}:null,detail:true};
+    eur:cm?{trend:cm["trend"+sf],low:cm["low"+sf],avg:cm["avg"+sf],avg1:cm["avg1"+sf],avg7:cm["avg7"+sf],avg30:cm["avg30"+sf],updated:cm.updated}:null,
+    usd:v?{market:v.marketPrice,low:v.lowPrice,high:v.highPrice,updated:tp.updated}:null,detail:true,fetched:Date.now()};
 }
 function imgFail(el){var a=(el.dataset.alts||"").split("|").filter(Boolean);if(a.length){el.dataset.alts=a.slice(1).join("|");el.src=a[0]}else el.remove()}
 function imgList(c,high){
@@ -291,13 +302,13 @@ function mapPtcg(c){
   return{id:"p:"+c.id,setCode:st.ptcgoCode||"",name:c.name,set:st.name||"",setLogo:im.logo||null,setSymbol:im.symbol||null,
     number:c.number+(st.printedTotal?"/"+st.printedTotal:""),rarity:c.rarity||"",type:(c.types&&c.types[0])||c.supertype||"",
     hp:c.hp||null,stage:(c.subtypes||[]).join(" "),artist:c.artist||"",img:c.images&&c.images.small,imgHigh:c.images&&c.images.large,
-    eur:cm?{trend:cm.trendPrice,low:cm.lowPrice,avg:cm.averageSellPrice,avg1:cm.avg1,avg7:cm.avg7,avg30:cm.avg30}:null,
-    usd:v?{market:v.market,low:v.low,high:v.high}:null,detail:true,src:"ptcg"};
+    eur:cm?{trend:cm.trendPrice,low:cm.lowPrice,avg:cm.averageSellPrice,avg1:cm.avg1,avg7:cm.avg7,avg30:cm.avg30,updated:c.cardmarket.updatedAt}:null,
+    usd:v?{market:v.market,low:v.low,high:v.high,updated:c.tcgplayer.updatedAt}:null,detail:true,src:"ptcg",fetched:Date.now()};
 }
 function srcTc(q,p,n,l){
   var u=base(l)+"?name="+encodeURIComponent(q)+"&pagination:page="+p+"&pagination:itemsPerPage="+n;
   return getJSON(u+"&sort:field=releaseDate&sort:order=DESC",12000).catch(function(){return getJSON(u,12000)})
-   .then(function(list){return{items:list.map(function(b){var id=l==="en"?b.id:l+":"+b.id;return all[id]&&all[id].detail?all[id]:mapBrief(b,l)}),full:list.length>=n}});
+   .then(function(list){return{items:list.map(function(b){var id=l==="en"?b.id:l+":"+b.id;return all[id]&&all[id].detail&&!all[id].sample?all[id]:mapBrief(b,l)}),full:list.length>=n}});
 }
 function srcPt(q,p,n){
   var qs=q.split(/\s+/).filter(Boolean).map(function(w){return 'name:"'+w.replace(/["\\]/g,"")+'*"'}).join(" ");
@@ -333,7 +344,10 @@ function view(){
     if(selLang!=="all"&&(c.lang||"en")!==selLang)return;
     if(!c.set){if(!live)out.push(c);return}
     var k=(c.lang||"en")+"|"+nm(c.name)+"|"+nm(c.set)+"|"+nu(c.number);
-    if(seen[k]!=null){var o=out[seen[k]];if(!o.eur&&!o.usd&&(c.eur||c.usd))out[seen[k]]=Object.assign({},o,{eur:c.eur,usd:c.usd});return}
+    if(seen[k]!=null){var idx=seen[k],o=out[idx],n2=null,ts=function(x){return Date.parse(String(x||"").replace(/\//g,"-"))||0};
+      if(c.eur&&(!o.eur||ts(c.eur.updated)>ts(o.eur.updated))){n2=n2||Object.assign({},o);n2.eur=c.eur}
+      if(c.usd&&(!o.usd||ts(c.usd.updated)>ts(o.usd.updated))){n2=n2||Object.assign({},o);n2.usd=c.usd}
+      if(n2)out[idx]=n2; return}
     seen[k]=out.length;out.push(c);
   });
   if(numF)out=out.filter(function(c){var p=String(c.number).split("/");return nu(c.number)===numF.num&&(!numF.total||!p[1]||String(+p[1])===numF.total)});
@@ -353,22 +367,24 @@ function addItems(res,my,reset){
     loadDetail(c).then(function(m){if(my!==token)return;results[start+k]=m;render()}).catch(function(){});
   });
 }
+function splashSet(p,t){var b=$("spbar"),x=$("sptxt");if(b)b.style.width=Math.max(5,Math.min(100,p))+"%";if(x&&t)x.textContent=t}
+function splashDone(){var sp=$("splash");if(!sp||sp.classList.contains("done"))return;sp.classList.add("done");setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp)},500)}
 function home(){
   numF=null;
   var my=++token; homeMode=true; lastLen=0;
   Promise.all(FAV.map(function(n){return gather(n,1,4,selLang==="all"?["en"]:[selLang]).catch(function(){return{items:[]}})}))
    .then(function(lists){
-     if(my!==token)return;
-     var flat=[].concat.apply([],lists.map(function(l){return l.items})); if(!flat.length)return;
+     if(my!==token){splashDone();return}
+     var flat=[].concat.apply([],lists.map(function(l){return l.items})); if(!flat.length){splashDone();return}
      live=true; results=flat; results.forEach(function(c){all[c.id]=c}); render();
-     var left=results.length;
-     results.forEach(function(c,i){loadDetail(c).then(function(m){if(my!==token)return;results[i]=m}).catch(function(){}).then(function(){left--;if(left===0&&my===token){results.sort(function(a,b){return (price(b)||0)-(price(a)||0)});render()}})});
-   }).catch(function(){});
+     var left=results.length,total=left; splashSet(35,"Loading prices…");
+     results.forEach(function(c,i){loadDetail(c).then(function(m){if(my!==token)return;results[i]=m}).catch(function(){}).then(function(){left--;splashSet(35+65*(1-left/total));if(left===0&&my===token){results.sort(function(a,b){return (price(b)||0)-(price(a)||0)});render()}if(left===0)splashDone()})});
+   }).catch(function(){splashDone()});
 }
 function local(q){var l=(q||"").toLowerCase();results=SAMPLE.filter(function(c){return !l||c.name.toLowerCase().indexOf(l)>-1||c.set.toLowerCase().indexOf(l)>-1});live=false;render()}
 function getJSON(url,ms,headers){
   var ctl=new AbortController(), t=setTimeout(function(){ctl.abort()},ms||8000);
-  return fetch(url,{signal:ctl.signal,headers:headers||{}}).then(function(r){clearTimeout(t);if(!r.ok)throw 0;return r.json()});
+  return fetch(url,{signal:ctl.signal,headers:headers||{},cache:"no-cache"}).then(function(r){clearTimeout(t);if(!r.ok)throw 0;return r.json()});
 }
 function loadDetail(c){
   if(c.detail)return Promise.resolve(c);
@@ -495,6 +511,11 @@ function mountChart(box,c){
   wrap.addEventListener("wheel",function(ev){if(!(ev.ctrlKey||ev.metaKey))return;ev.preventDefault();var r=wrap.querySelector("svg").getBoundingClientRect(),cx=(ev.clientX-r.left)/r.width*W;zoom(ev.deltaY>0?1.2:1/1.2,v0+(cx-L)/pw*(v1-v0))},{passive:false});
 }
 
+function fresh(ts){
+  var t=Date.parse(String(ts||"").replace(/\//g,"-")); if(!t)return "";
+  var h=(Date.now()-t)/36e5, txt=h<1?"less than an hour ago":h<24?Math.round(h)+" hours ago":Math.round(h/24)+" days ago", old=h>72;
+  return '<div class="sub" style="margin-top:4px;'+(old?'color:var(--warn)':'')+'">Updated '+txt+(old?' (older data)':'')+'</div>';
+}
 function sheetHtml(c,q){
   var e=c.eur||{}, u=c.usd||{};
   var code=c.setCode?c.setCode+" "+String(c.number).split("/")[0]:c.number;
@@ -503,9 +524,9 @@ function sheetHtml(c,q){
   var v=c.variants?Object.keys(c.variants).filter(function(k){return c.variants[k]}).map(function(k){return {normal:"Normal",holo:"Holo",reverse:"Reverse holo",firstEdition:"1st edition",wPromo:"Promo"}[k]||k}).join(", "):"";
   var info='<div class="rows">'+R("Rarity",esc(c.rarity))+R("Number",esc(c.number))+R("Printed in",esc(setLabel(c)))+R("Language",esc(LNAME[c.lang||"en"]||""))+R("Type",esc(c.type)+(c.hp?" · HP "+esc(c.hp):""))+R("Finish",esc(v))+R("Illustrator",esc(c.artist))+'</div>';
   var cm="", tp="";
-  if(e.trend||e.avg)cm='<div><div class="sub" style="margin-top:6px">Cardmarket (EUR)</div><div class="rows">'+R("From",E(e.low))+R("Price trend","<b class=\"price\">"+E(e.trend||e.avg)+"</b>")+R("30-days average",E(e.avg30))+R("7-days average",E(e.avg7))+R("1-day average",E(e.avg1))+'</div></div>';
-  if(u.market)tp='<div><div class="sub" style="margin-top:6px">TCGplayer (USD)</div><div class="rows">'+R("Market","<b class=\"price\">$"+(+u.market).toFixed(2)+"</b>")+R("Low",u.low!=null?"$"+(+u.low).toFixed(2):null)+R("High",u.high!=null?"$"+(+u.high).toFixed(2):null)+'</div></div>';
-  var prices=(cm||tp)?'<div class="chart" id="pchart"></div><div class="pcols">'+cm+tp+'</div>':(c.detail?'<p class="sub">No price listed for this card.</p>':'<p class="sub">Loading price…</p>');
+  if(e.trend||e.avg)cm='<div><div class="sub" style="margin-top:6px">Cardmarket (EUR)</div><div class="rows">'+R("From",E(e.low))+R("Price trend","<b class=\"price\">"+E(e.trend||e.avg)+"</b>")+R("30-days average",E(e.avg30))+R("7-days average",E(e.avg7))+R("1-day average",E(e.avg1))+'</div>'+fresh(e.updated)+'</div>';
+  if(u.market)tp='<div><div class="sub" style="margin-top:6px">TCGplayer (USD)</div><div class="rows">'+R("Market","<b class=\"price\">$"+(+u.market).toFixed(2)+"</b>")+R("Low",u.low!=null?"$"+(+u.low).toFixed(2):null)+R("High",u.high!=null?"$"+(+u.high).toFixed(2):null)+'</div>'+fresh(u.updated)+'</div>';
+  var prices=(cm||tp)?(c.sample?'':'<div class="ctl"><button class="cb" id="refresh">↻ Refresh prices</button><span class="sub" id="rmsg"></span></div>')+'<div class="chart" id="pchart"></div><div class="pcols">'+cm+tp+'</div>':(c.detail?'<p class="sub">No price listed for this card.</p>':'<p class="sub">Loading price…</p>');
   return '<button class="x" id="done" aria-label="Close">×</button>'+
    '<div class="sl">'+art(c,true)+'<div class="sltext"><b>'+esc(setLabel(c))+'</b><span class="sub">'+esc(c.number)+(c.rarity?' · '+esc(c.rarity):'')+'</span></div></div>'+
    '<div class="sr2"><div class="scroll">'+(c.setLogo?'<img class="logo" src="'+esc(c.setLogo)+'" alt="" onerror="this.remove()">':'')+
@@ -517,8 +538,21 @@ function open(id){
   var q=coll[id]?coll[id].qty:0;
   $("sheet-host").innerHTML='<div class="sheet-bg" id="bg"><div class="sheet" id="sheet" role="dialog" aria-label="'+esc(c.name)+'">'+sheetHtml(c,q)+'</div></div>';
   function mountChart2(){var el=$("pchart");if(el)mountChart(el,c)}
+  function doRefresh(silent){
+    var rm=$("rmsg"); if(rm&&!silent)rm.textContent="Checking…";
+    return refetch(c).then(function(m){
+      var sc=document.querySelector("#sheet .scroll"), top=sc?sc.scrollTop:0;
+      c=m; all[m.id]=m; if(coll[id]){coll[id].card=m;save()} recordPrice(m);
+      if($("sheet")&&!$("sheet").classList.contains("st")){
+        $("sheet").innerHTML=sheetHtml(c,q); wire(); mountChart2();
+        var n=document.querySelector("#sheet .scroll"); if(n)n.scrollTop=top;
+        var r2=$("rmsg"); if(r2&&!silent)r2.textContent="Checked just now. Marketplace data updates daily or hourly.";
+      }
+      render();
+    }).catch(function(){var r3=$("rmsg");if(r3&&!silent)r3.textContent="Could not refresh. Showing the last data."});
+  }
   function wire(){
-    $("plus").onclick=function(){set(q+1)}; $("minus").onclick=function(){set(q-1)}; $("done").onclick=close; $("add").onclick=function(){set(q+1)};
+    $("plus").onclick=function(){set(q+1)}; $("minus").onclick=function(){set(q-1)}; $("done").onclick=close; $("add").onclick=function(){set(q+1)}; var rb=$("refresh"); if(rb)rb.onclick=function(){doRefresh(false)};
   }
   function set(n){
     n=Math.max(0,n); if(n===0)delete coll[id]; else coll[id]={card:c,qty:n};
@@ -526,7 +560,7 @@ function open(id){
   }
   $("bg").onclick=function(e){if(e.target.id==="bg")close()};
   try{document.body.style.overflow="hidden"}catch(e){}
-  wire(); $("add").focus(); if(c.detail){recordPrice(c);mountChart2()}
+  wire(); $("add").focus(); if(c.detail){recordPrice(c);mountChart2();if(!c.sample&&Date.now()-(c.fetched||0)>6e5)doRefresh(true)}
   if(!c.detail&&live){loadDetail(c).then(function(m){
     c=m; if(coll[id])coll[id].card=m; save();
     if($("sheet")){$("sheet").innerHTML=sheetHtml(c,q);wire();recordPrice(c);mountChart2()} render();
@@ -557,7 +591,7 @@ function settingsHtml(){
   var cust=SET.custom.map(function(x,i){return '<div class="cust"><span><b>'+esc(x.name)+'</b> · '+esc(x.url)+'</span><button class="cb" data-act="cdel:'+i+'">Remove</button></div>'}).join("");
   return '<button class="x" id="done" aria-label="Close">×</button><div class="scroll"><h2>Settings</h2>'+
    '<h3>Price source</h3><div class="cur" role="group" aria-label="Price source"><button data-act="src:eur" aria-pressed="false">Cardmarket (EUR)</button><button data-act="src:usd" aria-pressed="false">TCGplayer (USD)</button></div>'+
-   '<p class="sub" style="margin:8px 0 0">Used for prices on cards and rows, your collection value and the chart. A card page always shows both.</p>'+
+   '<p class="sub" style="margin:8px 0 0">Used for prices on cards and rows, your collection value and the chart. A card page always shows both. Cardmarket prices update daily and TCGplayer hourly to daily, so they are market summaries and not live quotes.</p>'+
    '<p class="sub" style="margin:6px 0 0">CardTrader, eBay and most other marketplaces do not offer a free price feed that a website can use. You can still open them from every card page with the links below.</p>'+
    '<h3>Display</h3><div class="cur" role="group" aria-label="Display"><button data-act="view:grid" aria-pressed="false">Grid</button><button data-act="view:list" aria-pressed="false">List</button></div>'+
    '<h3>Compare prices on (links on the card page)</h3>'+LINK_DEFS.map(function(d){return '<label class="chk"><input type="checkbox" data-link="'+d[0]+'"'+(SET.links[d[0]]?' checked':'')+'> '+d[1]+'</label>'}).join("")+
@@ -608,7 +642,7 @@ function openSet(id){
   getJSON(setsUrl()+"/"+encodeURIComponent(id),20000).then(function(s){
     var cc=s.cardCount||{}; curSet=s; live=true;
     setCards=(s.cards||[]).map(function(b){
-      var m=mapBrief(b,setLang), ex=all[m.id]; if(ex&&ex.detail)return ex;
+      var m=mapBrief(b,setLang), ex=all[m.id]; if(ex&&ex.detail&&!ex.sample)return ex;
       m.set=s.name;m.setId=s.id;m.setLogo=s.logo?s.logo+".webp":null;m.setSymbol=s.symbol?s.symbol+".webp":null;
       m.number=b.localId+(cc.official?"/"+cc.official:"");m.setCode=(s.abbreviation&&(s.abbreviation.official||s.abbreviation.normal))||"";
       all[m.id]=m;return m});
@@ -671,7 +705,7 @@ function refetch(c){
 }
 function refreshCollection(){
   var last={};try{last=JSON.parse(localStorage.getItem("binder-refresh")||"{}")}catch(e){}
-  var d=dayNow(), ids=Object.keys(coll).filter(function(i){return !coll[i].card.sample&&last[i]!==d}).slice(0,40), k=0;
+  var d=Date.now(), ids=Object.keys(coll).filter(function(i){return !coll[i].card.sample&&d-(last[i]||0)>36e5}).slice(0,40), k=0;
   function next(){
     if(k>=ids.length)return; var id=ids[k++];
     if(!coll[id]){next();return}
@@ -679,7 +713,9 @@ function refreshCollection(){
   }
   next();next();next();
 }
-render();home();setTimeout(refreshCollection,2500);
+splashSet(12,"Loading popular cards…");
+setTimeout(function(){var x=$("sptxt");if(x)x.textContent="Taking longer than usual…"},5000);setTimeout(splashDone,10000);
+render();home();setTimeout(refreshCollection,2500);setInterval(refreshCollection,30*60*1000);
 </script>
 
 </body></html>
