@@ -187,7 +187,7 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
     </section>
   </main>
 </div>
-<p class="foot">Card Binder v19 · Unofficial fan project, not affiliated with or endorsed by The Pokémon Company, TCGplayer or Cardmarket. Card data from TCGdex and the Pokémon TCG API. Prices: Cardmarket (EUR) and TCGplayer (USD).</p>
+<p class="foot">Card Binder v20 · Unofficial fan project, not affiliated with or endorsed by The Pokémon Company, TCGplayer or Cardmarket. Card data from TCGdex and the Pokémon TCG API. Prices: Cardmarket (EUR) and TCGplayer (USD).</p>
 <div id="sheet-host"></div>
 
 <script>
@@ -246,7 +246,10 @@ function mapDetail(d,l){
     hp:d.hp||null,stage:d.stage||"",artist:d.illustrator||"",variants:d.variants||null,
     img:d.image?d.image+"/low.webp":null,imgHigh:d.image?d.image+"/high.webp":null,imgBase:d.image||null,
     eur:cm?{trend:cm["trend"+sf],low:cm["low"+sf],avg:cm["avg"+sf],avg1:cm["avg1"+sf],avg7:cm["avg7"+sf],avg30:cm["avg30"+sf],updated:cm.updated}:null,
-    usd:v?{market:v.marketPrice,low:v.lowPrice,high:v.highPrice,updated:tp.updated}:null,detail:true,fetched:Date.now()};
+    usd:v?{market:v.marketPrice,low:v.lowPrice,high:v.highPrice,updated:tp.updated}:null,
+    tpAll:tp?Object.keys(tp).filter(function(x){return tp[x]&&typeof tp[x]==="object"}).map(function(x){var o=tp[x];return{k:x,market:o.marketPrice,low:o.lowPrice,mid:o.midPrice,high:o.highPrice}}):[],
+    eurAlt:(cm&&(sf===""?cm["trend-holo"]!=null:cm.trend!=null))?(sf===""?{n:"holo",trend:cm["trend-holo"],low:cm["low-holo"],avg30:cm["avg30-holo"]}:{n:"normal",trend:cm.trend,low:cm.low,avg30:cm.avg30}):null,
+    raw:d.pricing||null,detail:true,fetched:Date.now()};
 }
 function imgFail(el){var a=(el.dataset.alts||"").split("|").filter(Boolean);if(a.length){el.dataset.alts=a.slice(1).join("|");el.src=a[0]}else el.remove()}
 function imgList(c,high){
@@ -425,22 +428,6 @@ function recordPrice(c){
   var ks=Object.keys(h); if(ks.length>400){ks.sort(function(a,b){return h[a][h[a].length-1][0]-h[b][h[b].length-1][0]});ks.slice(0,ks.length-400).forEach(function(k){delete h[k]})}
   try{localStorage.setItem("binder-hist",JSON.stringify(h))}catch(e){}
 }
-var RH={};
-function pullRemote(c){
-  if(!c||c.sample||!c.rid)return Promise.resolve(false);
-  var l=c.lang||"en", i=c.rid.lastIndexOf("-"); if(i<1)return Promise.resolve(false);
-  var sid=c.rid.slice(0,i), url="history/"+l+"/"+encodeURIComponent(sid)+".json";
-  var p=RH[url]||(RH[url]=fetch(url,{cache:"no-cache"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}));
-  return p.then(function(j){
-    var pts=j&&j.cards&&j.cards[c.rid]; if(!pts||!pts.length)return false;
-    var h=loadHist(), arr=h[c.id]||(h[c.id]=[]), have={};
-    arr.forEach(function(r){have[r[0]]=1});
-    pts.forEach(function(r){if(!have[r[0]])arr.push([r[0],r[1],r[2]])});
-    arr.sort(function(a,b){return a[0]-b[0]});
-    try{localStorage.setItem("binder-hist",JSON.stringify(h))}catch(e){}
-    return true;
-  });
-}
 function dFmt(d,long){return new Date(d*864e5).toLocaleDateString("en-GB",long?{day:"numeric",month:"short",year:"numeric"}:{day:"numeric",month:"short"})}
 function niceTicks(a,b,n){
   var raw=(b-a)/n||1, p=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/p, st=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p, out=[];
@@ -507,7 +494,7 @@ function mountChart(box,c){
     box.querySelectorAll("[data-r]").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.r===key)});
   }
   box.innerHTML='<div class="ctl">'+RANGES.map(function(r){return '<button class="cb" data-r="'+r[0]+'">'+r[0]+'</button>'}).join("")+'<span class="sp"></span><button class="cb" data-z="out" aria-label="Zoom out">−</button><button class="cb" data-z="in" aria-label="Zoom in">+</button><button class="cb" data-z="reset">Reset</button></div><div class="cwrap"></div><div class="stats"></div><p class="sub" style="margin:8px 0 0">'+
-    (rec.length?'Solid line: daily price history (tracker plus this device) since '+dFmt(rec[0].d,true)+' ('+rec.length+' day'+(rec.length>1?'s':'')+'). ':'No tracked history for this card yet; it grows every day. ')+(avg.length?'Dashed: Cardmarket 30, 7 and 1-day averages, drawn at the middle of each period. ':'')+'Drag to move, pinch or use + and − to zoom, tap for a value.</p>';
+    (rec.length?'Solid line: price trend recorded on this device since '+dFmt(rec[0].d,true)+' ('+rec.length+' day'+(rec.length>1?'s':'')+'). ':'No history recorded on this device yet; it grows each day you open the app. ')+(avg.length?'Dashed: Cardmarket 30, 7 and 1-day averages, drawn at the middle of each period. ':'')+'Drag to move, pinch or use + and − to zoom, tap for a value.</p>';
   setRange("1M"); draw();
   var wrap=box.querySelector(".cwrap"), ptrs={}, moved=false, pinch=null, svgX=function(ev){var r=wrap.querySelector("svg").getBoundingClientRect();return (ev.clientX-r.left)/r.width*W};
   function nearest(sx){var best=null,bd=1e9;rec.forEach(function(p){if(p.d<v0||p.d>v1)return;var dd=Math.abs(X(p.d)-sx);if(dd<bd){bd=dd;best={p:p,k:"rec"}}});avg.forEach(function(p){if(p.d<v0||p.d>v1)return;var dd=Math.abs(X(p.d)-sx);if(dd<bd){bd=dd;best={p:p,k:"avg"}}});return bd<40?best:null}
@@ -541,8 +528,17 @@ function sheetHtml(c,q){
   var info='<div class="rows">'+R("Rarity",esc(c.rarity))+R("Number",esc(c.number))+R("Printed in",esc(setLabel(c)))+R("Language",esc(LNAME[c.lang||"en"]||""))+R("Type",esc(c.type)+(c.hp?" · HP "+esc(c.hp):""))+R("Finish",esc(v))+R("Illustrator",esc(c.artist))+'</div>';
   var cm="", tp="";
   if(e.trend||e.avg)cm='<div><div class="sub" style="margin-top:6px">Cardmarket (EUR)</div><div class="rows">'+R("From",E(e.low))+R("Price trend","<b class=\"price\">"+E(e.trend||e.avg)+"</b>")+R("30-days average",E(e.avg30))+R("7-days average",E(e.avg7))+R("1-day average",E(e.avg1))+'</div>'+fresh(e.updated)+'</div>';
-  if(u.market)tp='<div><div class="sub" style="margin-top:6px">TCGplayer (USD)</div><div class="rows">'+R("Market","<b class=\"price\">$"+(+u.market).toFixed(2)+"</b>")+R("Low",u.low!=null?"$"+(+u.low).toFixed(2):null)+R("High",u.high!=null?"$"+(+u.high).toFixed(2):null)+'</div>'+fresh(u.updated)+'</div>';
-  var prices=(cm||tp)?(c.sample?'':'<div class="ctl"><button class="cb" id="refresh">↻ Refresh prices</button><span class="sub" id="rmsg"></span></div>')+'<div class="chart" id="pchart"></div><div class="pcols">'+cm+tp+'</div>':(c.detail?'<p class="sub">No price listed for this card.</p>':'<p class="sub">Loading price…</p>');
+  var VN={normal:"Normal",holo:"Holo",holofoil:"Holo",reverse:"Reverse holo","reverse-holo":"Reverse holo","reverse-holofoil":"Reverse holo"};
+  var D=function(n){return (n==null||isNaN(+n))?null:"$"+(+n).toFixed(2)};
+  if(u.market||(c.tpAll&&c.tpAll.length)){
+    tp='<div><div class="sub" style="margin-top:6px">TCGplayer (USD)</div>';
+    (c.tpAll&&c.tpAll.length?c.tpAll:[{k:"",market:u.market,low:u.low,high:u.high}]).forEach(function(x){
+      tp+=(x.k?'<div class="sub" style="margin-top:4px"><b>'+esc(VN[x.k]||x.k)+'</b></div>':'')+'<div class="rows">'+R("Market","<b class=\"price\">"+D(x.market)+"</b>")+R("Low",D(x.low))+R("Mid",D(x.mid))+R("High",D(x.high))+'</div>'});
+    tp+=fresh(u.updated)+'</div>';
+  }
+  if(cm&&c.eurAlt){cm=cm.replace(/<\/div>$/,'<div class="sub" style="margin-top:6px"><b>'+(c.eurAlt.n==="holo"?"Holo":"Normal")+' version</b></div><div class="rows">'+R("From",E(c.eurAlt.low))+R("Price trend",E(c.eurAlt.trend))+R("30-days average",E(c.eurAlt.avg30))+'</div></div>')}
+  var rawBox=c.raw?'<details style="margin-top:10px"><summary class="sub" style="cursor:pointer">Raw price data (as received)</summary><pre style="white-space:pre-wrap;font-size:11px;overflow:auto;max-height:180px">'+esc(JSON.stringify(c.raw,null,1))+'</pre></details>':'';
+  var prices=(cm||tp)?(c.sample?'':'<div class="ctl"><button class="cb" id="refresh">↻ Refresh prices</button><span class="sub" id="rmsg"></span></div>')+'<div class="chart" id="pchart"></div><div class="pcols">'+cm+tp+'</div>'+rawBox:(c.detail?'<p class="sub">No price listed for this card.</p>':'<p class="sub">Loading price…</p>');
   return '<button class="x" id="done" aria-label="Close">×</button>'+
    '<div class="sl">'+art(c,true)+'<div class="sltext"><b>'+esc(setLabel(c))+'</b><span class="sub">'+esc(c.number)+(c.rarity?' · '+esc(c.rarity):'')+'</span></div></div>'+
    '<div class="sr2"><div class="scroll">'+(c.setLogo?'<img class="logo" src="'+esc(c.setLogo)+'" alt="" onerror="this.remove()">':'')+
@@ -576,10 +572,10 @@ function open(id){
   }
   $("bg").onclick=function(e){if(e.target.id==="bg")close()};
   try{document.body.style.overflow="hidden"}catch(e){}
-  wire(); $("add").focus(); if(c.detail){recordPrice(c);mountChart2();pullRemote(c).then(function(ok){if(ok&&$("pchart"))mountChart2()});if(!c.sample&&Date.now()-(c.fetched||0)>6e5)doRefresh(true)}
+  wire(); $("add").focus(); if(c.detail){recordPrice(c);mountChart2();if(!c.sample&&Date.now()-(c.fetched||0)>6e5)doRefresh(true)}
   if(!c.detail&&live){loadDetail(c).then(function(m){
     c=m; if(coll[id])coll[id].card=m; save();
-    if($("sheet")){$("sheet").innerHTML=sheetHtml(c,q);wire();recordPrice(c);mountChart2();pullRemote(c).then(function(ok){if(ok&&$("pchart"))mountChart2()})} render();
+    if($("sheet")){$("sheet").innerHTML=sheetHtml(c,q);wire();recordPrice(c);mountChart2();} render();
   }).catch(function(){})}
 }
 function close(){$("sheet-host").innerHTML="";try{document.body.style.overflow=""}catch(e){}}
