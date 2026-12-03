@@ -134,6 +134,7 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
 .art .n{font-size:.8rem}
 .price{font-variant-numeric:tabular-nums;font-weight:700;color:var(--good)}
 .sub{font-size:.75rem;color:var(--muted)}
+.cmn{display:block;font-size:.68rem;line-height:1.25;word-break:break-word}
 .qty{position:absolute;top:8px;right:8px;background:var(--accent);color:var(--accent-fg);border-radius:999px;font-size:.75rem;font-weight:700;padding:2px 8px;z-index:1}
 .empty{padding:40px 0;color:var(--muted);text-align:center}
 .rows{display:grid;gap:4px;margin-top:10px;font-size:.9rem}
@@ -187,7 +188,7 @@ h1{font-family:var(--font-display);font-size:1.6rem;margin:0;letter-spacing:-.01
     </section>
   </main>
 </div>
-<p class="foot">Card Binder v20 · Unofficial fan project, not affiliated with or endorsed by The Pokémon Company, TCGplayer or Cardmarket. Card data from TCGdex and the Pokémon TCG API. Prices: Cardmarket (EUR) and TCGplayer (USD).</p>
+<p class="foot">Card Binder v21 · Unofficial fan project, not affiliated with or endorsed by The Pokémon Company, TCGplayer or Cardmarket. Card data from TCGdex and the Pokémon TCG API. Prices: Cardmarket (EUR) and TCGplayer (USD).</p>
 <div id="sheet-host"></div>
 
 <script>
@@ -249,7 +250,7 @@ function mapDetail(d,l){
     usd:v?{market:v.marketPrice,low:v.lowPrice,high:v.highPrice,updated:tp.updated}:null,
     tpAll:tp?Object.keys(tp).filter(function(x){return tp[x]&&typeof tp[x]==="object"}).map(function(x){var o=tp[x];return{k:x,market:o.marketPrice,low:o.lowPrice,mid:o.midPrice,high:o.highPrice}}):[],
     eurAlt:(cm&&(sf===""?cm["trend-holo"]!=null:cm.trend!=null))?(sf===""?{n:"holo",trend:cm["trend-holo"],low:cm["low-holo"],avg30:cm["avg30-holo"]}:{n:"normal",trend:cm.trend,low:cm.low,avg30:cm.avg30}):null,
-    raw:d.pricing||null,detail:true,fetched:Date.now()};
+    dex:(d.dexId&&d.dexId[0])||null,raw:d.pricing||null,detail:true,fetched:Date.now()};
 }
 function imgFail(el){var a=(el.dataset.alts||"").split("|").filter(Boolean);if(a.length){el.dataset.alts=a.slice(1).join("|");el.src=a[0]}else el.remove()}
 function imgList(c,high){
@@ -265,20 +266,42 @@ function art(c,high){
     '<span class="n">'+esc(c.name)+'</span><span class="s">'+esc(c.set)+' '+esc(c.number)+'</span>'+imgTag(c,high)+'</div>';
 }
 var LN={en:"EN",ja:"JP",ko:"KR",de:"DE",fr:"FR",es:"ES",it:"IT",pt:"PT","zh-tw":"TW",id:"ID",th:"TH"};
+var SPID={};
+var PL={ja:["ja-Hrkt","ja"],ko:["ko"],de:["de"],fr:["fr"],es:["es"],it:["it"],"zh-tw":["zh-Hant","zh-Hans"],pt:["pt-BR","pt"]};
+function cmLine(c){return c.eng?c.eng+(c.setCode?" ("+c.setCode+" "+String(c.number).split("/")[0].replace(/^0+(?=\d)/,"")+")":""):""}
+function engFor(c){
+  if(!c||!c.dex||c.eng||!c.lang||c.lang==="en")return Promise.resolve(c&&c.eng);
+  var p=SPID[c.dex]||(SPID[c.dex]=getJSON("https://pokeapi.co/api/v2/pokemon-species/"+c.dex,8000).then(function(j){var by={};(j.names||[]).forEach(function(n){by[n.language.name]=n.name});return by}).catch(function(){return null}));
+  return p.then(function(by){
+    if(!by||!by.en)return null;
+    var nat=null;(PL[c.lang]||[]).forEach(function(k){if(!nat&&by[k])nat=by[k]});
+    var ix=nat?c.name.indexOf(nat):-1;c.eng=ix>=0?[c.name.slice(0,ix).trim(),by.en,c.name.slice(ix+nat.length).trim()].filter(Boolean).join(" "):(c.name.indexOf(by.en)>=0?c.name:by.en);
+    return c.eng;
+  });
+}
+function fillEng(){
+  var els=document.querySelectorAll("[data-cmn]");
+  for(var i=0;i<els.length;i++)(function(el){
+    var id=el.getAttribute("data-cmn"),c=all[id]||(coll[id]&&coll[id].card); if(!c)return;
+    if(c.eng){el.textContent=cmLine(c);return}
+    engFor(c).then(function(){if(c.eng)el.textContent=cmLine(c)});
+  })(els[i]);
+}
+function cmn(c){return (c.lang&&c.lang!=="en")?'<span class="sub cmn" data-cmn="'+esc(c.id)+'">'+esc(cmLine(c))+'</span>':''}
 function setLabel(c){var l=c.lang||"en";return (c.set||"")+((l!=="en"&&LN[l])?" "+LN[l]:"")}
 function chip(c){var l0=c.lang||"en",t0=(l0==="en"&&selLang!=="all")?"":LN[l0];return (t0?'<span class="chip" style="background:#4b5563;margin-right:4px">'+t0+'</span>':"")+(c.type?'<span class="chip" style="background:'+tcol(c.type)+'">'+esc(c.type)+'</span>':'')}
 var vmode="grid"; try{vmode=localStorage.getItem("binder-view")||"grid"}catch(e){}
 function cardEl(c){return vmode==="list"?rowEl(c):tileEl(c)}
 function tileEl(c){
   var p=price(c);
-  return '<button class="card" data-id="'+esc(c.id)+'">'+art(c)+'<div class="meta"><span class="nm">'+esc(c.name)+'</span><span class="price">'+(p?fmt(p):(c.detail?"–":"…"))+'</span></div>'+
+  return '<button class="card" data-id="'+esc(c.id)+'">'+art(c)+'<div class="meta"><span class="nm">'+esc(c.name)+'</span><span class="price">'+(p?fmt(p):(c.detail?"–":"…"))+'</span></div>'+cmn(c)+
    '<div class="setrow">'+(c.setSymbol?'<img src="'+esc(c.setSymbol)+'" alt="" onerror="this.remove()">':'')+'<span class="sub">'+esc(setLabel(c))+(c.setCode?' · '+esc(c.setCode+' '+String(c.number).split('/')[0]):' · '+esc(c.number))+'</span></div><div>'+chip(c)+'</div></button>';
 }
 function rowEl(c){
   var p=price(c), q=coll[c.id]?'<span class="chip" style="background:var(--accent);color:var(--accent-fg)">×'+coll[c.id].qty+'</span>':'';
   var low=cur==="eur"?(c.eur&&c.eur.low):(c.usd&&c.usd.low);
   return '<button class="lr" data-id="'+esc(c.id)+'"><div class="th" style="background:linear-gradient(160deg,'+tcol(c.type)+',#1b2530)">'+imgTag(c,false)+'</div>'+
-   '<div style="min-width:0"><div class="nm">'+esc(c.name)+' <span class="sub" style="font-weight:400">('+esc(c.setCode?c.setCode+' '+String(c.number).split('/')[0]:c.number)+')</span> '+q+chip(c)+'</div><div class="info">'+(c.setSymbol?'<img src="'+esc(c.setSymbol)+'" alt="" onerror="this.remove()">':'')+'<span>'+esc(setLabel(c))+'</span><span>'+esc(c.rarity)+'</span></div></div>'+
+   '<div style="min-width:0"><div class="nm">'+esc(c.name)+' <span class="sub" style="font-weight:400">('+esc(c.setCode?c.setCode+' '+String(c.number).split('/')[0]:c.number)+')</span> '+q+chip(c)+'</div>'+cmn(c)+'<div class="info">'+(c.setSymbol?'<img src="'+esc(c.setSymbol)+'" alt="" onerror="this.remove()">':'')+'<span>'+esc(setLabel(c))+'</span><span>'+esc(c.rarity)+'</span></div></div>'+
    '<div class="pr"><span class="price">'+(p?fmt(p):(c.detail?"–":"…"))+'</span>'+(p&&low?'<small>from '+fmt(low)+'</small>':'')+'</div></button>';
 }
 function render(){
@@ -293,6 +316,7 @@ function render(){
   $("mode").innerHTML=live&&homeMode?"<b style=\"color:var(--fg)\">Popular picks ("+(selLang==="all"?"English":LNAME[selLang])+").</b> Latest cards of fan-favourite Pokémon, highest price first. This is not a real trending chart.":live?"Cards from the Pokémon TCG API and TCGdex"+(selLang==="all"?" in all languages":" ("+LNAME[selLang]+")")+". EUR is Cardmarket trend, USD is TCGplayer market. Japanese and other non-English cards are found by their Pokémon name; trainers and items may need their local name.":"<b>Sample data.</b> Prices are examples. Live TCGdex search turns on when the app runs on your own website.";
   if(curSet)renderSetCards();
   drawChips();
+  setTimeout(fillEng,0);
   $("results").className=vmode==="list"?"list":"grid";$("coll").className=vmode==="list"?"list":"grid";
   if($("sheet")&&$("sheet").classList.contains("st"))syncSettings();
 }
@@ -542,7 +566,7 @@ function sheetHtml(c,q){
   return '<button class="x" id="done" aria-label="Close">×</button>'+
    '<div class="sl">'+art(c,true)+'<div class="sltext"><b>'+esc(setLabel(c))+'</b><span class="sub">'+esc(c.number)+(c.rarity?' · '+esc(c.rarity):'')+'</span></div></div>'+
    '<div class="sr2"><div class="scroll">'+(c.setLogo?'<img class="logo" src="'+esc(c.setLogo)+'" alt="" onerror="this.remove()">':'')+
-   '<h2>'+esc(c.name)+' <span class="sub" style="font-weight:400">('+esc(code)+')</span></h2><span class="sub">'+esc(setLabel(c))+' – Singles</span>'+info+prices+linksHtml(c)+'</div>'+
+   '<h2>'+esc(c.name)+' <span class="sub" style="font-weight:400">('+esc(code)+')</span></h2><span class="sub">'+esc(setLabel(c))+' – Singles</span>'+((c.lang&&c.lang!=="en"&&c.eng)?'<br><span class="sub cmn" data-cmn="'+esc(c.id)+'">'+esc(cmLine(c))+'</span>':'')+info+prices+linksHtml(c)+'</div>'+
    '<div class="addbar"><div class="stepper"><button class="btn" id="minus" aria-label="Remove one">−</button><b id="q2">'+q+'</b><button class="btn" id="plus" aria-label="Add one">+</button></div><button class="btn pri" id="add">'+(q?'Add another':'Add to collection')+'</button></div></div>';
 }
 function open(id){
@@ -556,7 +580,7 @@ function open(id){
       var sc=document.querySelector("#sheet .scroll"), top=sc?sc.scrollTop:0;
       c=m; all[m.id]=m; if(coll[id]){coll[id].card=m;save()} recordPrice(m);
       if($("sheet")&&!$("sheet").classList.contains("st")){
-        $("sheet").innerHTML=sheetHtml(c,q); wire(); mountChart2();
+        $("sheet").innerHTML=sheetHtml(c,q); wire(); mountChart2(); fixLinks();
         var n=document.querySelector("#sheet .scroll"); if(n)n.scrollTop=top;
         var r2=$("rmsg"); if(r2&&!silent)r2.textContent="Checked just now. Marketplace data updates daily or hourly.";
       }
@@ -572,10 +596,12 @@ function open(id){
   }
   $("bg").onclick=function(e){if(e.target.id==="bg")close()};
   try{document.body.style.overflow="hidden"}catch(e){}
+  function fixLinks(){findExact(c).then(function(ex){if(!ex)return;var a=document.querySelector('#sheet a[data-link="cardmarket"]');if(a&&ex.cm)a.href=ex.cm;var b=document.querySelector('#sheet a[data-link="tcgplayer"]');if(b&&ex.tp)b.href=ex.tp})}
+  fixLinks();
   wire(); $("add").focus(); if(c.detail){recordPrice(c);mountChart2();if(!c.sample&&Date.now()-(c.fetched||0)>6e5)doRefresh(true)}
   if(!c.detail&&live){loadDetail(c).then(function(m){
     c=m; if(coll[id])coll[id].card=m; save();
-    if($("sheet")){$("sheet").innerHTML=sheetHtml(c,q);wire();recordPrice(c);mountChart2();} render();
+    if($("sheet")){$("sheet").innerHTML=sheetHtml(c,q);wire();recordPrice(c);mountChart2();fixLinks();} render();
   }).catch(function(){})}
 }
 function close(){$("sheet-host").innerHTML="";try{document.body.style.overflow=""}catch(e){}}
@@ -584,7 +610,26 @@ try{var _s=JSON.parse(localStorage.getItem("binder-settings")||"null");if(_s){SE
 function saveSet(){try{localStorage.setItem("binder-settings",JSON.stringify(SET))}catch(e){}}
 var LINK_DEFS=[["cardmarket","Cardmarket"],["tcgplayer","TCGplayer"],["cardtrader","CardTrader"],["ebay","eBay sold listings"]];
 function linkQ(c){var num=String(c.number||"").split("/")[0].replace(/^0+(?=\d)/,"");return{name:c.name||"",set:c.set||"",num:num,code:c.setCode||""}}
+var EXACT={};
+function ptcgCall(q){return getJSON(PTCG+"?pageSize=3&select=id,name,number,cardmarket,tcgplayer&q="+encodeURIComponent(q),12000,PTCG_KEY?{"X-Api-Key":PTCG_KEY}:{})}
+function findExact(c){
+  if(!c||c.sample||(c.lang&&c.lang!=="en")||EXACT[c.id]!==undefined)return Promise.resolve(EXACT[c.id]||null);
+  if(String(c.id).indexOf("p:")===0&&c.cmUrl){EXACT[c.id]={cm:c.cmUrl,tp:c.tpUrl};return Promise.resolve(EXACT[c.id])}
+  var q=linkQ(c), tot=(String(c.number||"").split("/")[1]||"").replace(/^0+(?=\d)/,"");
+  var nm=q.name.replace(/"/g,""), base='name:"'+nm+'" number:"'+q.num+'"';
+  var tries=[base+(c.set?' set.name:"'+c.set.replace(/"/g,"")+'"':"")]; if(tot)tries.push(base+" set.printedTotal:"+tot);
+  function go(i){
+    if(i>=tries.length){EXACT[c.id]=null;return Promise.resolve(null)}
+    return ptcgCall(tries[i]).then(function(j){
+      var m=j&&j.data&&j.data[0]; if(m&&m.cardmarket&&m.cardmarket.url){EXACT[c.id]={cm:m.cardmarket.url,tp:m.tcgplayer&&m.tcgplayer.url};return EXACT[c.id]}
+      return go(i+1)}).catch(function(){return go(i+1)});
+  }
+  return go(0);
+}
 function linkUrl(k,c){
+  var ex=EXACT[c.id];
+  if(k==="cardmarket"&&ex&&ex.cm)return ex.cm;
+  if(k==="tcgplayer"&&ex&&ex.tp)return ex.tp;
   var q=linkQ(c), e=encodeURIComponent;
   if(k==="cardmarket")return "https://www.cardmarket.com/en/Pokemon/Products/Search?searchString="+e(q.name+(q.code?" "+q.code+" "+q.num:""));
   if(k==="tcgplayer")return "https://www.tcgplayer.com/search/pokemon/product?q="+e(q.name+" "+q.num);
@@ -594,10 +639,10 @@ function linkUrl(k,c){
 }
 function linksHtml(c){
   var a=[];
-  LINK_DEFS.forEach(function(d){if(SET.links[d[0]])a.push([d[1],linkUrl(d[0],c)])});
+  LINK_DEFS.forEach(function(d){if(SET.links[d[0]])a.push([d[1],linkUrl(d[0],c),d[0]])});
   SET.custom.forEach(function(x){var q=linkQ(c),e=encodeURIComponent;a.push([x.name,x.url.replace(/\{q\}/g,e(q.name+" "+q.set+" "+q.num)).replace(/\{name\}/g,e(q.name)).replace(/\{number\}/g,e(q.num)).replace(/\{set\}/g,e(q.set))])});
   if(!a.length)return "";
-  return '<div class="links"><span class="sub">Compare prices on</span>'+a.map(function(x){return '<a class="cb" href="'+esc(x[1])+'" target="_blank" rel="noopener noreferrer">'+esc(x[0])+' ↗</a>'}).join("")+'</div>';
+  return '<div class="links"><span class="sub">Compare prices on</span>'+a.map(function(x){return '<a class="cb" data-link="'+esc(x[2]||"")+'" href="'+esc(x[1])+'" target="_blank" rel="noopener noreferrer">'+esc(x[0])+' ↗</a>'}).join("")+'</div>';
 }
 function settingsHtml(){
   var cust=SET.custom.map(function(x,i){return '<div class="cust"><span><b>'+esc(x.name)+'</b> · '+esc(x.url)+'</span><button class="cb" data-act="cdel:'+i+'">Remove</button></div>'}).join("");
